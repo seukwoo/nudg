@@ -16,3 +16,4 @@ swift/.swiftpm/
 
 # Built by npm run messenger
 examples/apps/messenger/app.js
+test/fixtures/pixi/app.bundle.js

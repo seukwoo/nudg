@@ -50,6 +50,10 @@
       "types": "./dist/dom/index.d.ts",
       "default": "./dist/dom/index.js"
     },
+    "./pixi": {
+      "types": "./dist/pixi/index.d.ts",
+      "default": "./dist/pixi/index.js"
+    },
     "./react": {
       "types": "./dist/react/index.d.ts",
       "default": "./dist/react/index.js"
@@ -140,6 +144,7 @@
     "@types/react-dom": "^19.3.0",
     "ajv": "^8.20.0",
     "esbuild": "^0.25.10",
+    "pixi.js": "8.23.0",
     "react": "^19.3.0",
     "react-dom": "^19.3.0",
     "typescript": "^7.0.2"

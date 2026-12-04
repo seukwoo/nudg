@@ -150,6 +150,21 @@ export declare function play<C extends NudgContract = NudgContract>(program: Pro
 export declare function playDoc<C extends NudgContract = NudgContract>(doc: object, root?: ParentNode | null, options?: PlayOptions<C> & { files?: Record<string, unknown>; }): Player<C>;
 export declare function playEach<C extends NudgContract = NudgContract>(file: object | ((element: Element) => object), selector: string, options?: PlayEachOptions<C>): PlayEach;
 
+## @nudg/core/pixi
+
+export interface FeedbackOptions { sounds?: Record<string, string>; sound?: boolean | (() => boolean); haptics?: boolean | (() => boolean); }
+export interface FiredCue { t: number; sound?: string; haptic?: string; intensity: number; pitch: number; }
+export interface NudgContract { targets: string; events: string; inputs: string; states: string; }
+export interface PixiObject { x: number; y: number; rotation: number; alpha: number; scale: { x: number; y: number; }; tint?: unknown; eventMode?: string; on(event: string, fn: (e: PixiPointerEvent) => void): unknown; off(event: string, fn: (e: PixiPointerEvent) => void): unknown; }
+export interface PixiPlayOptions<C extends NudgContract = NudgContract> extends FeedbackOptions, Omit<HeadlessOptions<C>, "host" | "onCue" | "reducedMotion"> { bind?: Partial<Record<C["targets"], PixiObject | PixiObject[]>>; ticker?: PixiTicker; reducedMotion?: boolean; onCue?: (cue: FiredCue) => void; start?: C["events"]; }
+export interface PixiPlayer<C extends NudgContract = NudgContract> extends HeadlessPlayer<C> { bind(target: C["targets"], object: PixiObject): void; unbind(object: PixiObject): void; }
+export interface PixiPointerEvent { global: { x: number; y: number; }; pointerId: number; pointerType?: string; }
+export interface PixiTicker { add(fn: () => void): unknown; remove(fn: () => void): unknown; }
+export type StateName<C extends NudgContract> = C["states"] | LastName<C["states"]>;
+export declare function compileText(text: string, url: string | URL): Promise<CompileResult>;
+export declare function compileUrl(url: string | URL): Promise<CompileResult>;
+export declare function playPixi<C extends NudgContract = NudgContract>(program: Program, options?: PixiPlayOptions<C>): PixiPlayer<C>;
+
 ## @nudg/core/react
 
 export interface FiredCue { t: number; sound?: string; haptic?: string; intensity: number; pitch: number; }

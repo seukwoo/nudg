@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- **A Pixi adapter: `@nudg/core/pixi`.** `playPixi` binds a file's targets to Pixi v8 display objects and drives them from `app.ticker`. Position and rotation add to the object's own, scale and opacity multiply it, and a layout pass that moves the object becomes the new base, so nudg never fights the host's layout. Pixi's pointer events become nudg's taps, drags, pinches and hovers by the same rules as the DOM. Reduced motion, `exit`, `onSettle`, cues and colors work as in the DOM adapter. Pixi is not a dependency. Checked in Chrome with Pixi 8.23: a press about the pivot, a toggle's tap, its drag, and its mapped color as a tint. Asked for by PlaySnack, whose game screens draw in Pixi (#126).
+
 ## 1.15.0
 
 A number that counts, drawn by the web adapter, and a sharper `nudg audit`. Files and APIs from 1.14 work as before.

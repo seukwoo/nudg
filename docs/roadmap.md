@@ -43,7 +43,7 @@ The original stage numbers remain useful when reading the spec and changelog. Se
 | 1 | Component | Tabs, accordion, swipe row, carousel, bottom sheet; coordinated targets, gestures, React adapter | Measurement, arithmetic, measured follow/map bounds and glide (0.16) implemented |
 | 2 | Screens and flows | Onboarding, modals, screen transitions, list/grid coordination; data inputs and machine composition | Planned; nested states and a dialog example already exist |
 | 3 | Native | iOS and Android; React Native, SwiftUI and Compose adapters plus matching runtimes | Initial platform support implemented; 0.10.0 carries format 0.9 and the same lifecycle (exit, settle) across all runtimes |
-| 4 | Standalone content | Physics, canvas, game-like scenes; host rendering and physics integration | Exploratory |
+| 4 | Standalone content | Physics, canvas, game-like scenes; host rendering and physics integration | Exploratory; a Pixi v8 adapter (`@nudg/core/pixi`) drives canvas display objects with the shared pointer rules (#126) |
 
 ## Completed: Deepen Motion From Recipe Evidence
 

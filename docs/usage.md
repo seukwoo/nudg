@@ -606,6 +606,25 @@ player.input("host.progress", 0.6);
 
 This is an adapter/observer API, not a second rendering engine: DOM, Canvas or an external library may consume the values, but replacing nudg's motion math would lose conformance with other runtimes.
 
+## Pixi adapter
+
+`@nudg/core/pixi` drives Pixi v8 display objects (Container, Sprite, Graphics, Text) from a nudg file, so a game drawn on a canvas moves with the same files as the app around it. Pixi is not a dependency: any object with Pixi's `x`, `y`, `rotation`, `alpha`, `scale`, `tint` and `on`/`off` works.
+
+```ts
+import { playPixi } from "@nudg/core/pixi";
+import { toProgram } from "@nudg/core";
+import press from "./press.nudg.json";
+
+button.pivot.set(button.width / 2, button.height / 2); // scale about the middle
+const player = playPixi(toProgram(press), { bind: { button }, ticker: app.ticker, sounds: { tap: "/sfx/tap.mp3" } });
+// later: player.bind("button", another); player.unbind(another); player.destroy();
+```
+
+- **Values compose with the host's layout.** `x`, `y` and `rotation` (degrees in the file, radians on the object) are added to the object's own; `scale`, `scaleX`, `scaleY` and `opacity` multiply its own; `color` sets `tint`. When the host moves an object itself (a layout pass), that becomes the new base. `unbind` and `destroy` give each object back its own values.
+- **Pointer input follows the shared rules.** Pixi's federated events become `down`, `up`, `cancel` (released outside), `tap`, `dragstart` / `dragend` with `drag.x` / `drag.y`, pinches, `longpress` and `doubletap`; `hoverstart` / `hoverend` come from a mouse. A target the file presses gets `eventMode = "static"` if it had none; its hit area stays the host's.
+- **Clock and frames come from the ticker** (`app.ticker`), or `requestAnimationFrame` without one. Reduced motion follows the system setting unless `reducedMotion` is given. `exit` / `onExit`, `onSettle`, `onState`, `colors`, `speed` and `start` work as in the DOM adapter, and cues play `sounds` and haptics the same way, or go to your `onCue`.
+- `width`, `height`, shadows and `blur` have no direct Pixi equivalent: the adapter names them once in the console, and their values still reach `onFrame`, as do custom properties (draw a score with `onFrame`).
+
 ## Swift and SwiftUI
 
 The Swift runtime runs the same files on Apple platforms. Add it with Swift Package Manager by this repository's URL (Xcode: File › Add Package Dependencies), from a release tag:

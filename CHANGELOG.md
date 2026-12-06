@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.16.0
+
+A Pixi adapter: game screens drawn on a canvas move with the same files as the app around them. Files and APIs from 1.15 work as before.
 
 - **A Pixi adapter: `@nudg/core/pixi`.** `playPixi` binds a file's targets to Pixi v8 display objects and drives them from `app.ticker`. Position and rotation add to the object's own, scale and opacity multiply it, and a layout pass that moves the object becomes the new base, so nudg never fights the host's layout. Pixi's pointer events become nudg's taps, drags, pinches and hovers by the same rules as the DOM. Reduced motion, `exit`, `onSettle`, cues and colors work as in the DOM adapter. Pixi is not a dependency. Checked in Chrome with Pixi 8.23: a press about the pivot, a toggle's tap, its drag, and its mapped color as a tint. Asked for by PlaySnack, whose game screens draw in Pixi (#126).
 

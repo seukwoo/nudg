@@ -498,7 +498,7 @@ None of this changes the format. Every item is adapter API or agent tooling, so 
 
 - `release` on the existing `playDoc`, or a separate `playOnce`? Proposed: an option, so one function stays the way in.
 - `useNudgOnce` replaying on dependencies, or a `key` the host changes (React's own way to restart)? Proposed: `replay`, because a key remounts the element and loses its focus and DOM state.
-- `audit` heuristics will miss things and flag some CSS that is fine (a colour hover). Proposed: report, never fail, and let `// nudg-audit-ignore` mark the deliberate ones.
+- `audit` heuristics will miss things and flag some CSS that is fine (a colour hover). Proposed: report, never fail, and let `// nudg-audit-ignore` mark the deliberate ones. Revised in 1.17.0: still a report by default, but `--strict` fails for CI, since a report nobody reads let PlaySnack slide from 89% to 81% in ten days. A line waiting on a nudg issue is marked `nudg-audit-waiting <issue>`: it counts as outside nudg and doesn't fail, so an app can ship before nudg catches up without hiding the gap.
 
 ## Format 1.3: feedback beyond motion
 

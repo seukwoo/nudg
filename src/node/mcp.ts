@@ -189,7 +189,7 @@ const TOOLS = [
   {
     name: "nudg_audit",
     title: "Where motion lives outside nudg",
-    description: "Scans an app's source for motion that isn't on nudg: CSS keyframes and transitions of moving properties, Web Animations, other motion libraries, styles written by hand, frame loops, and timers or document listeners around players. Each finding names what in nudg does it, or is marked a gap when nudg can't yet (report those to the nudg project instead of working around them). Starts with the share of motion on nudg. Call it after wiring nudg into an app, and before adding motion of your own.",
+    description: "Scans an app's source for motion that isn't on nudg: CSS keyframes and transitions of moving properties, Web Animations, other motion libraries, styles written by hand, frame loops, and timers or document listeners around players. Each finding names what in nudg does it, or is marked a gap when nudg can't yet (report those to the nudg project; build it your own way meanwhile and mark the line `nudg-audit-waiting <issue>`, so it moves once the issue ships). Starts with the share of motion on nudg. Call it after wiring nudg into an app, and before adding motion of your own.",
     inputSchema: { type: "object", properties: { dir: { type: "string", description: "The directory to scan, default the working directory." } } },
     annotations: { readOnlyHint: true },
   },

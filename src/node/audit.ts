@@ -1,6 +1,7 @@
 // nudg audit: where an app's motion lives outside nudg, and what in nudg would do it.
-// Heuristic by design: it reads source text, never runs it. It reports and never fails;
-// a line marked `nudg-audit-ignore` (or the line after such a comment) is left out.
+// Heuristic by design: it reads source text, never runs it. A line marked `nudg-audit-ignore`
+// (or the line after such a comment) is left out; one marked `nudg-audit-waiting <issue>` still
+// counts as outside nudg, but names the nudg issue it waits on, so `--strict` lets it pass.
 
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
@@ -17,6 +18,8 @@ export interface AuditFinding {
   use: string;
   /** True when nudg has no clear equivalent: a gap to report rather than a line to rewrite. */
   gap?: boolean;
+  /** The nudg issue this line waits on, from a `nudg-audit-waiting <issue>` comment: kept outside nudg until it ships. */
+  waiting?: string;
 }
 
 export interface Audit {
@@ -161,6 +164,8 @@ export function audit(files: { path: string; text: string }[]): Audit {
       if (/nudg-audit-ignore/.test(lines[i]) || (i > 0 && /nudg-audit-ignore/.test(lines[i - 1]))) return;
       const f: AuditFinding = { file: path, line: i + 1, kind, text: lines[i].trim().slice(0, 160), use };
       if (gap) f.gap = true;
+      const waiting = waitingOn(lines[i]) ?? (i > 0 ? waitingOn(lines[i - 1]) : undefined);
+      if (waiting) f.waiting = waiting;
       findings.push(f);
     };
     for (let i = 0; i < lines.length; i++) {
@@ -202,6 +207,16 @@ export function audit(files: { path: string; text: string }[]): Audit {
   }
   const total = onNudg + findings.length;
   return { files: files.length, onNudg, findings, custom, coverage: findings.length === 0 ? 100 : Math.min(99, Math.round((onNudg / total) * 100)) };
+}
+
+/** The issue a `nudg-audit-waiting` marker names (`#123`, `seukwoo/nudg#123` or an issue URL); none without one. */
+function waitingOn(line: string): string | undefined {
+  return /nudg-audit-waiting\s+((?:https?:\/\/\S+\/issues\/\d+)|(?:[\w.-]+\/[\w.-]+)?#\d+)/.exec(line)?.[1];
+}
+
+/** Findings that `nudg audit --strict` fails on: everything not waiting on a nudg issue. */
+export function unexplained(a: Audit): AuditFinding[] {
+  return a.findings.filter((f) => !f.waiting);
 }
 
 /** A transition of something that moves (colors and borders alone are left to CSS). */
@@ -258,8 +273,10 @@ export function formatAudit(a: Audit): string {
       file = f.file;
       lines.push("", file);
     }
-    lines.push(`  ${f.line}: ${KIND_LABEL[f.kind]}${f.gap ? " (gap)" : ""}: ${f.text}`, `      → ${f.use}`);
+    lines.push(`  ${f.line}: ${KIND_LABEL[f.kind]}${f.gap ? " (gap)" : ""}${f.waiting ? ` (waiting on ${f.waiting})` : ""}: ${f.text}`, `      → ${f.use}`);
   }
-  lines.push("", "Mark a deliberate one with a `nudg-audit-ignore` comment on or above its line.");
+  const waiting = outside - unexplained(a).length;
+  if (waiting) lines.push("", `${waiting} of ${outside} wait on a nudg issue (nudg-audit-waiting); move them once it ships.`);
+  lines.push("", "Mark a deliberate one with a `nudg-audit-ignore` comment on or above its line; one nudg can't do yet with `nudg-audit-waiting <issue>` after reporting it.");
   return lines.join("\n");
 }

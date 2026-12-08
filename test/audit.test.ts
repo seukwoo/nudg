@@ -3,7 +3,10 @@
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { audit, formatAudit } from "../src/node/audit.ts";
+import { mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { audit, formatAudit, unexplained } from "../src/node/audit.ts";
 
 test("audit finds motion outside nudg and names what does it", () => {
   const a = audit([
@@ -97,4 +100,28 @@ test("audit finds a style object's transition whose value is an expression or a 
   ].join("\n");
   const a = audit([{ path: "Widget.tsx", text }]);
   assert.deepEqual(a.findings.map((f) => `${f.line} ${f.kind}`), ["3 css-transition", "5 css-transition"]);
+});
+
+test("a line waiting on a nudg issue still counts outside nudg, and --strict passes only when every finding waits", () => {
+  const a = audit([{ path: "a.css", text: "/* nudg-audit-waiting seukwoo/nudg#200 */\n@keyframes wipe { to { clip-path: inset(0) } }\n.b { transition: transform .1s; } /* nudg-audit-waiting */\n.c { transition: opacity .1s; } /* nudg-audit-waiting https://github.com/seukwoo/nudg/issues/7 */" }]);
+  assert.deepEqual(a.findings.map((f) => `${f.line} ${f.waiting ?? "-"}`), ["2 seukwoo/nudg#200", "3 -", "4 https://github.com/seukwoo/nudg/issues/7"]);
+  assert.equal(a.coverage, 0);
+  assert.deepEqual(unexplained(a).map((f) => f.line), [3]);
+  assert.match(formatAudit(a), /2 of 3 wait on a nudg issue/);
+  assert.match(formatAudit(a), /\(waiting on seukwoo\/nudg#200\)/);
+
+  const dir = mkdtempSync(join(tmpdir(), "nudg-audit-"));
+  writeFileSync(join(dir, "a.css"), ".b { transition: transform .1s; }\n");
+  const run = (...flags: string[]) => {
+    try {
+      execFileSync(process.execPath, ["src/cli.ts", "audit", dir, ...flags], { encoding: "utf8", stdio: "pipe" });
+      return 0;
+    } catch (e) {
+      return (e as { status: number }).status;
+    }
+  };
+  assert.equal(run(), 0);
+  assert.equal(run("--strict"), 1);
+  writeFileSync(join(dir, "a.css"), ".b { transition: transform .1s; } /* nudg-audit-waiting #9 */\n");
+  assert.equal(run("--strict"), 0);
 });

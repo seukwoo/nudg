@@ -62,6 +62,8 @@ simulate and plot options
                             transitions, Web Animations, other libraries, hand-written styles,
                             frame loops, timers around players), what in nudg does each, and
                             the share of motion on nudg. Gaps nudg can't cover are marked.
+                            --strict exits 1 while anything is outside nudg without a
+                            nudg-audit-waiting <issue> comment (for CI).
   check [dir]               Everything about an app's motion in one call: every nudg file
                             validated and checked against the guidelines, and the source
                             audited. Two lists: what the AI fixes without asking, and what

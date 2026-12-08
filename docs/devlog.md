@@ -621,3 +621,10 @@ After 1.6.0, PlaySnack's motion code was read for what nudg should have done its
 - **Resolution.** Fixed the formula everywhere. `derive.py` now integrates dv/dt = g − k·v in small steps and asserts that the closed form matches. A new case throws a piece up and expects it to fall back past its start.
 - **Lesson.** A conformance case only proves the runtimes agree with the derivation. Where the derivation states physics, check it against the physics itself (a numeric integration, a limit such as drag → 0), not only against a copy of the same formula.
 
+
+## 2026-12-08: A report nobody reads let coverage slide
+
+- **Problem.** PlaySnack's motion on nudg fell from 89% (2026-11-27) to 81% by 2026-12-08: 40 places outside nudg, all of which nudg covers. New screens (a side menu, a ballot, golf hints) were written with CSS transitions and keyframes again.
+- **Cause.** `nudg audit` only reported and always exited 0. Nothing ran it while new code was written, so the number moved only when someone looked.
+- **Resolution.** `nudg audit --strict` exits 1 while anything is outside nudg, for CI. A gap nudg can't cover yet is reported as a nudg issue, built the app's own way meanwhile, and marked `nudg-audit-waiting <issue>`: it still counts as outside nudg and the report lists it as waiting, but it doesn't fail the build.
+- **Lesson.** A measure that never fails is read once. Put it where new code passes through, and give the honest exception (waiting on the tool) a name that keeps it visible instead of an ignore that hides it.

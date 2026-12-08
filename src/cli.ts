@@ -17,7 +17,7 @@ import { measureLayout, measuredNote, snapshotElement, type Measured } from "./n
 import { materializeRevision } from "./node/git.ts";
 import { clearLog, formatSummary as formatLogSummary, logPath, readLog, record, shareableSummary, shareTip, shareUrl, struggle, summarize } from "./node/log.ts";
 import { installSkill, SKILL } from "./node/skill.ts";
-import { auditDir, formatAudit } from "./node/audit.ts";
+import { auditDir, formatAudit, unexplained } from "./node/audit.ts";
 import { checkDir, formatCheck } from "./node/check.ts";
 import { formatFromCss, fromCss } from "./core/from-css.ts";
 import { formatToCss, toCss } from "./core/to-css.ts";
@@ -106,6 +106,8 @@ simulate and plot options
                             transitions, Web Animations, other libraries, hand-written styles,
                             frame loops, timers around players), what in nudg does each, and
                             the share of motion on nudg. Gaps nudg can't cover are marked.
+                            --strict exits 1 while anything is outside nudg without a
+                            nudg-audit-waiting <issue> comment (for CI).
   check [dir]               Everything about an app's motion in one call: every nudg file
                             validated and checked against the guidelines, and the source
                             audited. Two lists: what the AI fixes without asking, and what
@@ -749,8 +751,10 @@ if (command === "critique") {
 if (command === "audit") {
   if (args.positional.length > 1) fail("audit takes at most one directory.");
   const result = auditDir(args.positional[0] ?? ".");
-  process.stdout.write((json ? JSON.stringify({ ok: true, ...result }, null, 2) : formatAudit(result)) + "\n");
-  process.exit(0);
+  const ok = !args.flags.has("strict") || unexplained(result).length === 0;
+  process.stdout.write((json ? JSON.stringify({ ok, ...result }, null, 2) : formatAudit(result)) + "\n");
+  if (!ok && !json) process.stderr.write(`--strict: ${unexplained(result).length} outside nudg with no nudg-audit-waiting issue.\n`);
+  process.exit(ok ? 0 : 1);
 }
 if (command === "check") {
   if (args.positional.length > 1) fail("check takes at most one directory.");

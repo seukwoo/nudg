@@ -156,7 +156,17 @@ Where an app's motion lives outside nudg, and what in nudg does each. It reads t
 
 A finding nudg can't replace yet (a keyframe animation of a property no nudg property moves) is marked a gap, to report instead of working around. The first line is the share of motion on nudg: nudg files, calls to the adapters, and calls to the app's own helpers around them, against the findings.
 
-It is a heuristic, so it reports and never fails. A frame loop that feeds a player's `input` isn't counted. Mark a deliberate line with a `nudg-audit-ignore` comment on it or just above it. Dependencies, builds, tests and minified files are skipped. `--json` gives the findings as data, and over MCP it is `nudg_audit`.
+It is a heuristic. A frame loop that feeds a player's `input` isn't counted. Dependencies, builds, tests and minified files are skipped. Mark a deliberate line with a `nudg-audit-ignore` comment on it or just above it.
+
+When nudg can't do something yet, report it as a nudg issue, build it your own way for now, and mark the line with `nudg-audit-waiting <issue>` (`#123`, `seukwoo/nudg#123` or the issue's URL) on it or just above it. It still counts as outside nudg, and the report lists it as waiting, so it moves once the issue ships.
+
+`--strict` exits 1 while anything is outside nudg without such a marker. Run it in CI so new motion lands on nudg:
+
+```sh
+nudg audit src --strict
+```
+
+`--json` gives the findings as data (with `ok` false where `--strict` fails), and over MCP it is `nudg_audit`.
 
 ### from-css
 

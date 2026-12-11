@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.17.0
+
+`nudg audit` can guard an app's motion in CI, and `playEach` plays a hover. Files and APIs from 1.16 work as before.
+
+- **`nudg audit --strict`.** It exits 1 while anything is outside nudg (with `--json`, `ok` is false), so new motion written around nudg fails the build instead of lowering a number nobody reads. PlaySnack went from 89% to 81% in ten days, with 40 places nudg already covers.
+- **`nudg-audit-waiting <issue>`.** When nudg can't do something yet, report it, build it your own way meanwhile, and mark the line with the issue (`#123`, `owner/repo#123` or its URL). It still counts as outside nudg and the report lists it as waiting, but `--strict` lets it pass. A marker without an issue doesn't count.
+- **`playEach` binds on a mouse's first hover.** In press mode, a file that handles `hoverstart` or `hoverend` is now bound when a mouse or pen first moves over the element, before its own `pointerenter`. One file plays the hover and the press, with no `:hover` CSS beside it. Touch, and files without a hover, still wait for a press (#196).
+
 ## 1.16.0
 
 A Pixi adapter: game screens drawn on a canvas move with the same files as the app around them. Files and APIs from 1.15 work as before.

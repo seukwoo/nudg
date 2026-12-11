@@ -5,6 +5,7 @@
 //   playEach(presets.press(), "button, .card");                      // bound when a finger lands
 //   playEach(presets.appear(), "[data-tip]", { when: "mount", start: "host.show" });
 
+import { handledEvents } from "../core/observe.ts";
 import { toProgram } from "../core/to-program.ts";
 import type { NudgContract, Program } from "../core/types.ts";
 import { play, type Player, type PlayOptions } from "./play.ts";
@@ -14,7 +15,8 @@ export interface PlayEachOptions<C extends NudgContract = NudgContract> extends 
   root?: Document | Element;
   /**
    * "press" (default): an element gets its player when a pointer lands on it or it takes
-   * focus, in the capture phase, so the press shows on that very touch. "mount": every
+   * focus, in the capture phase, so the press shows on that very touch; when the file
+   * handles hover, also when a mouse or pen first moves over it. "mount": every
    * matching element gets one as it appears.
    */
   when?: "press" | "mount";
@@ -72,10 +74,29 @@ export function playEach<C extends NudgContract = NudgContract>(file: object | (
     ensure(el);
   };
 
+  // A file with a hover binds on the first pointerover, before the element's own pointerenter,
+  // so the player sees that very hover. Touch has no hover; a file without one waits for a press.
+  const hovers = new WeakMap<Program, boolean>();
+  const onOver = (e: Event) => {
+    if ((e as PointerEvent).pointerType === "touch") return;
+    const el = e.target instanceof Element ? e.target.closest(selector) : null;
+    if (!el || players.has(el) || !root.contains(el)) return;
+    const program = programFor(el);
+    let hover = hovers.get(program);
+    if (hover === undefined) {
+      const events = handledEvents(program);
+      hovers.set(program, (hover = events.has(`${program.targets[0]}.hoverstart`) || events.has(`${program.targets[0]}.hoverend`)));
+    }
+    if (!hover) return;
+    sweep();
+    ensure(el);
+  };
+
   let observer: MutationObserver | undefined;
   if (when === "press") {
     root.addEventListener("pointerdown", onLand, { capture: true, passive: true });
     root.addEventListener("focusin", onLand, { capture: true });
+    root.addEventListener("pointerover", onOver, { capture: true, passive: true });
   } else {
     const scan = () => {
       sweep();
@@ -92,6 +113,7 @@ export function playEach<C extends NudgContract = NudgContract>(file: object | (
     stop() {
       root.removeEventListener("pointerdown", onLand, { capture: true });
       root.removeEventListener("focusin", onLand, { capture: true });
+      root.removeEventListener("pointerover", onOver, { capture: true });
       observer?.disconnect();
       for (const p of players.values()) p.destroy();
       players.clear();

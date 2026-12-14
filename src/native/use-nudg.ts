@@ -158,6 +158,7 @@ export function useNudgWith<C extends NudgContract = NudgContract>(source: Progr
   useEffect(() => {
     let made: HeadlessPlayer | undefined;
     const p = createPlayer(program, {
+      inputs: Object.fromEntries(inputs.current),
       host: { now: () => extra.current.now?.() ?? performance.now() / 1000, frame: (fn) => { const id = requestAnimationFrame(fn); return () => cancelAnimationFrame(id); } },
       state: options.state,
       reducedMotion: reduced.current,
@@ -191,7 +192,6 @@ export function useNudgWith<C extends NudgContract = NudgContract>(source: Progr
     });
     made = p;
     player.current = p;
-    for (const [name, value] of inputs.current) p.input(name, value);
     return () => {
       p.destroy();
       player.current = null;

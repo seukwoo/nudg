@@ -2353,6 +2353,37 @@ def input_target_cases():
     })
 
 
+def start_input_cases():
+    # Inputs the host knows before the first frame (`inputs` on the runtime): a state that reads one
+    # starts at its value, at rest, instead of moving there from 0.
+    n = Prop(0)
+    steps = [{"t": 0, "expect": {"state": ["live"], "values": {"needle.rotation": 0}, "resting": True}}]
+    steps.append({"t": 0.1, "input": "host.level", "value": 1})
+    n.retarget(90, spring(0.4, 0.2), 0.1)
+    steps.append({"t": 0.2, "expect": {"values": {"needle.rotation": n.value(0.2)}, "resting": False}})
+    write("start-inputs", {
+        "conformance": "1.17",
+        "name": "Start inputs: a state that reads an input the host gave before the first frame starts at its value, at rest",
+        "doc": GAUGE,
+        "start": ["live"],
+        "inputs": {"host.level": 0.5},
+        "steps": steps,
+    })
+    # Starting in a state that doesn't read it, the value is kept for when one does.
+    m = Prop(-10)
+    steps = [{"t": 0, "expect": {"state": ["off"], "values": {"needle.rotation": -10}, "resting": True}}]
+    steps.append({"t": 0.1, "send": "host.live"})
+    m.retarget(0, spring(0.4, 0.2), 0.1)
+    steps.append({"t": 0.2, "expect": {"state": ["live"], "values": {"needle.rotation": m.value(0.2)}}})
+    write("start-inputs-later", {
+        "conformance": "1.17",
+        "name": "Start inputs: a state entered later reads the input the host gave at the start",
+        "doc": GAUGE,
+        "inputs": {"host.level": 0.5},
+        "steps": steps,
+    })
+
+
 def validation_v17_cases():
     def doc():
         return json.loads(json.dumps(GAUGE))
@@ -3462,6 +3493,7 @@ if __name__ == "__main__":
     glide_cases()
     validation_v16_cases()
     input_target_cases()
+    start_input_cases()
     validation_v17_cases()
     pinch_cases()
     validation_v18_cases()

@@ -226,3 +226,11 @@ test("in Chrome, --script plays the file on nudg's runtime: it follows the page'
     rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("a target given as a selector list gets its states on every entry (:is), not only the last", () => {
+  const r = toCss(example("hover-card"), { targets: { card: ".card, .bcard" } });
+  assert.match(r.css, /:is\(\.card, \.bcard\):hover \{\n  translate: 0px -6px;/);
+  assert.doesNotMatch(r.css, /\.card, \.bcard:hover/);
+  const plain = toCss(example("hover-card"), { targets: { card: '.card[data-x="a,b"]' } });
+  assert.match(plain.css, /\.card\[data-x="a,b"\]:hover/);
+});

@@ -228,7 +228,8 @@ public final class Runtime {
   private func loopPlays(_ key: String) -> Bool { !reduced || (fades && key.hasSuffix(".opacity")) }
 
   /** `colors`: the colors the file names (1.8) as the app's theme has them, as hex, shown from the start. */
-  public init(_ program: Program, state: [String] = [], reducedMotion: Bool = false, colors: [String: String] = [:]) throws {
+  /// `inputs`: app inputs the host knows before the first frame (1.17); a state that reads one starts at its value, at rest.
+  public init(_ program: Program, state: [String] = [], reducedMotion: Bool = false, colors: [String: String] = [:], inputs startInputs: [String: Double] = [:]) throws {
     self.program = program
     self.reduced = reducedMotion
     for (name, value) in program.colors { self.colors[name] = value }
@@ -246,6 +247,8 @@ public final class Runtime {
     var entered: [State] = []
     enterMachine(program.machine, &active, &entered, 0)
     for path in state { try enterPath(path) }
+    // Inputs known before the first frame are samples at time 0, before anything moves.
+    for (name, value) in startInputs where value.isFinite { inputs[name] = [(0, value)] }
     let targets = resolveTargets(active)
     let follows = activeFollows(active)
     for (key, prop) in program.properties where prop.map == nil {
@@ -264,6 +267,9 @@ public final class Runtime {
         requiredInputs.insert(input)
         scrolls[input] = ScrollDirection(back: "\(parts[0]).\(back)", forth: "\(parts[0]).\(forth)")
       }
+    }
+    for name in startInputs.keys where inputs[name] != nil {
+      if !requiredInputs.contains(name) { inputs[name] = nil } else if let v = inputs[name]?.last?.1 { scrolls[name]?.ref = v }
     }
   }
 

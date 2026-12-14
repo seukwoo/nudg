@@ -303,7 +303,7 @@ Inputs are continuous values the host supplies over time with `input(name, value
 - **Drag:** `target.drag.x` and `target.drag.y` are the pointer's travel since `down`, in logical units. `dragstart` sets them to 0, so on the first sample a followed value catches up by the distance the pointer moved before the drag was recognized, and stays under the finger.
 - **Pinch:** `target.pinch.scale` (the distance between the two pointers over their distance at the start), `target.pinch.rotation` (degrees the line between them has turned, in (-180, 180]) and `target.pinch.x` / `pinch.y` (how far their midpoint has moved). `pinchstart` sets them to 1, 0, 0 and 0. SwiftUI reports the system's magnify and rotate gestures, without the midpoint.
 - **Scroll:** `target.scroll.x` and `target.scroll.y` are the bound scrolling view's offsets. The DOM adapter reports a referenced scroll input automatically; other hosts call `input` from their scroll system.
-- **App:** `host.<name>` is a finite number the app supplies, such as `host.volume`, `host.tilt` or `host.progress`, at any rate. Before the first sample it is 0.
+- **App:** `host.<name>` is a finite number the app supplies, such as `host.volume`, `host.tilt` or `host.progress`, at any rate. Before the first sample it is 0, unless the host gives it when the runtime starts (`inputs`, 1.17): then it is that value from time 0, and a state that reads it starts there at rest. Case: `start-inputs`.
 - **Velocity** is computed by the runtime, never by the host, so every platform agrees: the least-squares slope of an input's samples over the 0.1 s before the moment it's needed, or 0 with fewer than two samples in that window.
 
 ### Layout inputs

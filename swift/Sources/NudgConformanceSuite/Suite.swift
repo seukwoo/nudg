@@ -25,7 +25,7 @@ public func runConformanceSuite(at dir: URL, log: (String) -> Void = { print($0)
     do {
       let programURL = dir.appendingPathComponent("programs").appendingPathComponent(file.replacingOccurrences(of: ".json", with: ".program.json"))
       let program = try Program.decode(Data(contentsOf: programURL))
-      let rt = try Runtime(program, state: c["start"] as? [String] ?? [], reducedMotion: c["reducedMotion"] as? Bool ?? false, colors: c["colors"] as? [String: String] ?? [:])
+      let rt = try Runtime(program, state: c["start"] as? [String] ?? [], reducedMotion: c["reducedMotion"] as? Bool ?? false, colors: c["colors"] as? [String: String] ?? [:], inputs: (c["inputs"] as? [String: Any] ?? [:]).compactMapValues { ($0 as? NSNumber)?.doubleValue })
       var problems: [String] = []
       for step in steps {
         let t = (step["t"] as! NSNumber).doubleValue

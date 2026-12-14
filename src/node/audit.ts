@@ -277,6 +277,6 @@ export function formatAudit(a: Audit): string {
   }
   const waiting = outside - unexplained(a).length;
   if (waiting) lines.push("", `${waiting} of ${outside} wait on a nudg issue (nudg-audit-waiting); move them once it ships.`);
-  lines.push("", "Mark a deliberate one with a `nudg-audit-ignore` comment on or above its line; one nudg can't do yet with `nudg-audit-waiting <issue>` after reporting it.");
+  lines.push("", "Mark a deliberate one with a `nudg-audit-ignore` comment on or above its line; one nudg can't do yet with `nudg-audit-waiting <issue>` after reporting it, the issue as `#123`, `owner/repo#123` or its URL.");
   return lines.join("\n");
 }

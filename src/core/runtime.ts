@@ -52,6 +52,11 @@ export interface RuntimeOptions {
   reducedMotion?: boolean;
   /** Colors the app names (1.8), as hex, in place of their defaults from the start. */
   colors?: Record<string, string>;
+  /**
+   * App inputs the host knows before the first frame (1.17), e.g. { "host.share": 0.6 }: a state
+   * that reads one starts at its value, at rest, instead of moving there from 0.
+   */
+  inputs?: Record<string, number>;
 }
 
 export interface Runtime {
@@ -233,6 +238,13 @@ export function createRuntime(program: Program, options: RuntimeOptions = {}): R
   for (const [key, prop] of program.properties) if (!prop.map) bases.set(key, prop.base);
   enterMachine(program.machine, active, [], 0);
   for (const path of options.state ?? []) enterPath(path);
+  // Inputs known before the first frame are samples at time 0, before anything moves.
+  for (const [name, value] of Object.entries(options.inputs ?? {})) {
+    if (!requiredInputs.has(name) || !Number.isFinite(value)) continue;
+    inputs.set(name, [[0, value]]);
+    const scroll = scrolls.get(name);
+    if (scroll) scroll.ref = value;
+  }
   {
     const targets = resolveTargets(active);
     const follows = activeFollows(active);

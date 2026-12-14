@@ -22,8 +22,8 @@ export interface UseNudgOptions<C extends NudgContract = NudgContract> {
   state?: C["states"][];
   /**
    * App inputs known before mount, e.g. { "host.progress": 0.6 }: used for `style(name)`
-   * on the server and the first paint, then applied when the player starts. Read once;
-   * update with `input`.
+   * on the server and the first paint, and the player starts with them, so a state that
+   * reads one starts at its value, at rest (1.17). Read once; update with `input`.
    */
   inputs?: Partial<Record<C["inputs"], number>>;
   /**
@@ -125,6 +125,7 @@ export function useNudg<C extends NudgContract = NudgContract>(source: Program |
   useIsomorphicLayoutEffect(() => {
     const p = play(program, null, {
       state: options.state,
+      inputs: Object.fromEntries(inputs.current) as Partial<Record<C["inputs"], number>>,
       reducedMotion: options.reducedMotion,
       colors: options.colors,
       onState: (s) => {
@@ -152,7 +153,6 @@ export function useNudg<C extends NudgContract = NudgContract>(source: Program |
       onCue: (cue) => feedback.current.onCue?.(cue),
     });
     player.current = p;
-    for (const [name, value] of inputs.current) p.input(name, value);
     for (const [name, entry] of attached.current) entry.unbind = p.bind(name, entry.element);
     setState(p.runtime.state());
     return () => {

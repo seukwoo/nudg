@@ -156,7 +156,9 @@ private val REDUCED: Motion = Motion.Tween(0.15, Ease.Linear)
 private val LAYOUT_NAMES = setOf("x", "y", "width", "height", "naturalWidth", "naturalHeight")
 
 /** `colors`: the colors the file names (1.8) as the app's theme has them, as hex, shown from the start. */
-class Runtime(val program: Program, state: List<String> = emptyList(), reducedMotion: Boolean = false, colors: Map<String, String> = emptyMap()) {
+/** [inputs]: app inputs the host knows before the first frame (1.17); a state that reads one starts at its value, at rest. */
+class Runtime(val program: Program, state: List<String> = emptyList(), reducedMotion: Boolean = false, colors: Map<String, String> = emptyMap(), inputs: Map<String, Double> = emptyMap()) {
+    private val startInputs = inputs
     private var reduced = reducedMotion
     private val active = HashMap<Machine.States, String>()
     private val segments = HashMap<String, Segment>()
@@ -215,6 +217,8 @@ class Runtime(val program: Program, state: List<String> = emptyList(), reducedMo
         for (motion in program.animate.values) motion.delayInput?.let { requiredInputs.add(it.input) }
         enterMachine(program.machine, active, ArrayList(), 0.0)
         for (path in state) enterPath(path)
+        // Inputs known before the first frame are samples at time 0, before anything moves.
+        for ((name, value) in startInputs) if (value.isFinite()) this.inputs[name] = mutableListOf(0.0 to value)
         val targets = resolveTargets(active)
         val follows = activeFollows(active)
         for ((key, prop) in program.properties) {
@@ -233,6 +237,10 @@ class Runtime(val program: Program, state: List<String> = emptyList(), reducedMo
                 requiredInputs.add(input)
                 scrolls[input] = ScrollDirection("${parts[0]}.$back", "${parts[0]}.$forth")
             }
+        }
+        for (name in startInputs.keys) {
+            val history = this.inputs[name] ?: continue
+            if (name !in requiredInputs) this.inputs.remove(name) else scrolls[name]?.ref = history.last().second
         }
     }
 

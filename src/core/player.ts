@@ -21,6 +21,8 @@ export interface HeadlessOptions<C extends NudgContract = NudgContract> {
   reducedMotion?: boolean;
   /** Colors the file names (1.8), as the app's theme has them now: shown from the start. Hex, rgb() or hsl(). */
   colors?: Record<string, string>;
+  /** App inputs known before the first frame (1.17), e.g. { "host.share": 0.6 }: a state that reads one starts at its value, at rest. */
+  inputs?: Record<string, number>;
   /** Time scale: 0.25 plays everything at quarter speed. Default 1. */
   speed?: number;
   /** Called with the values whenever they change: apply them to the views. */
@@ -59,7 +61,7 @@ export function createPlayer<C extends NudgContract = NudgContract>(program: Pro
   if (!(speed > 0)) throw new RangeError("`speed` must be greater than 0.");
   const start = host.now();
   const now = () => (host.now() - start) * speed;
-  const runtime = createRuntime(program, { state: options.state, reducedMotion: options.reducedMotion, colors: hexColors(options.colors) });
+  const runtime = createRuntime(program, { state: options.state, reducedMotion: options.reducedMotion, colors: hexColors(options.colors), inputs: options.inputs });
   let cancel: (() => void) | undefined;
   let destroyed = false;
   let lastValues: Record<string, Value> = runtime.sample(0);
@@ -151,8 +153,6 @@ function hexColors(colors: Record<string, string> | undefined): Record<string, s
  * the adapters start from the same values, so hydration doesn't jump.
  */
 export function initialValues(program: Program, options: InitialOptions = {}): Record<string, Value> {
-  const runtime = createRuntime(program, { state: options.state, colors: hexColors(options.colors) });
-  for (const [name, value] of Object.entries(options.inputs ?? {})) runtime.input(name, value, 0);
-  return runtime.sample(0);
+  return createRuntime(program, { state: options.state, colors: hexColors(options.colors), inputs: options.inputs }).sample(0);
 }
 

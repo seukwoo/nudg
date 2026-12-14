@@ -1,0 +1,87 @@
+{
+  "conformance": "1.17",
+  "name": "Start inputs: a state entered later reads the input the host gave at the start",
+  "doc": {
+    "nudg": "0.17",
+    "host": {
+      "events": [
+        "live",
+        "off"
+      ],
+      "inputs": {
+        "level": {
+          "range": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "targets": [
+      "needle"
+    ],
+    "values": {
+      "needle.rotation": -10
+    },
+    "animate": {
+      "needle.rotation": {
+        "spring": {
+          "duration": 0.4,
+          "bounce": 0.2
+        }
+      }
+    },
+    "initial": "off",
+    "states": {
+      "off": {
+        "when": {
+          "host.live": "live"
+        }
+      },
+      "live": {
+        "set": {
+          "needle.rotation": {
+            "input": "host.level",
+            "times": 180,
+            "plus": -90
+          }
+        },
+        "when": {
+          "host.off": "off"
+        }
+      }
+    }
+  },
+  "inputs": {
+    "host.level": 0.5
+  },
+  "steps": [
+    {
+      "t": 0,
+      "expect": {
+        "state": [
+          "off"
+        ],
+        "values": {
+          "needle.rotation": -10
+        },
+        "resting": true
+      }
+    },
+    {
+      "t": 0.1,
+      "send": "host.live"
+    },
+    {
+      "t": 0.2,
+      "expect": {
+        "state": [
+          "live"
+        ],
+        "values": {
+          "needle.rotation": -4.742945687
+        }
+      }
+    }
+  ]
+}

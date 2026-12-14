@@ -628,3 +628,10 @@ After 1.6.0, PlaySnack's motion code was read for what nudg should have done its
 - **Cause.** `nudg audit` only reported and always exited 0. Nothing ran it while new code was written, so the number moved only when someone looked.
 - **Resolution.** `nudg audit --strict` exits 1 while anything is outside nudg, for CI. A gap nudg can't cover yet is reported as a nudg issue, built the app's own way meanwhile, and marked `nudg-audit-waiting <issue>`: it still counts as outside nudg and the report lists it as waiting, but it doesn't fail the build.
 - **Lesson.** A measure that never fails is read once. Put it where new code passes through, and give the honest exception (waiting on the tool) a name that keeps it visible instead of an ignore that hides it.
+
+## 2026-12-14: A bar grew from 0 although the app knew its share
+
+- **Problem.** PlaySnack's ballot result bar reads its width from `host.share` and was mounted with `useNudg(file, { inputs })`. It still grew from 0 to its share on mount, so the file had to start in a "placed" state and wait for `host.live` (#198).
+- **Cause.** The spec says the first frame uses the app inputs the host gives. But the runtime had no way to take them at the start. The adapters replayed them with `input()` once the player existed, and a state that reads an input moves to a new sample with its motion. `initialValues` did the same at time 0, so even the server's first frame showed 0.
+- **Resolution.** Runtimes take `inputs` when they start (TypeScript, Swift, Kotlin). They are samples at time 0, before anything moves, so a state that reads one starts at its value, at rest. `createPlayer`, `play`/`playDoc`, React and React Native pass them through, and `initialValues` uses them. Cases: `start-inputs`, `start-inputs-later`.
+- **Lesson.** "The first frame uses what the host gives" has to be a runtime option, not a replay after the start: a replay is an event, and events move things.

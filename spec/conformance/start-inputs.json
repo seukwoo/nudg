@@ -1,0 +1,89 @@
+{
+  "conformance": "1.17",
+  "name": "Start inputs: a state that reads an input the host gave before the first frame starts at its value, at rest",
+  "doc": {
+    "nudg": "0.17",
+    "host": {
+      "events": [
+        "live",
+        "off"
+      ],
+      "inputs": {
+        "level": {
+          "range": [
+            0,
+            1
+          ]
+        }
+      }
+    },
+    "targets": [
+      "needle"
+    ],
+    "values": {
+      "needle.rotation": -10
+    },
+    "animate": {
+      "needle.rotation": {
+        "spring": {
+          "duration": 0.4,
+          "bounce": 0.2
+        }
+      }
+    },
+    "initial": "off",
+    "states": {
+      "off": {
+        "when": {
+          "host.live": "live"
+        }
+      },
+      "live": {
+        "set": {
+          "needle.rotation": {
+            "input": "host.level",
+            "times": 180,
+            "plus": -90
+          }
+        },
+        "when": {
+          "host.off": "off"
+        }
+      }
+    }
+  },
+  "start": [
+    "live"
+  ],
+  "inputs": {
+    "host.level": 0.5
+  },
+  "steps": [
+    {
+      "t": 0,
+      "expect": {
+        "state": [
+          "live"
+        ],
+        "values": {
+          "needle.rotation": 0
+        },
+        "resting": true
+      }
+    },
+    {
+      "t": 0.1,
+      "input": "host.level",
+      "value": 1
+    },
+    {
+      "t": 0.2,
+      "expect": {
+        "values": {
+          "needle.rotation": 47.31348882
+        },
+        "resting": false
+      }
+    }
+  ]
+}

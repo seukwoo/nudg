@@ -31,6 +31,8 @@ interface Case {
   reducedMotion?: boolean;
   /** Colors the app names, supplied when the runtime starts (1.8). */
   colors?: Record<string, string>;
+  /** App inputs known before the first frame (1.17). */
+  inputs?: Record<string, number>;
   files?: Record<string, unknown>;
   steps?: Step[];
   documents?: { name: string; doc: unknown; files?: Record<string, unknown>; errors: { code: string; path: string }[] }[];
@@ -76,7 +78,7 @@ for (const file of readdirSync(dir).filter((f) => f.endsWith(".json")).sort()) {
   }
 
   const run = (program: Program) => {
-    const rt = createRuntime(program, { state: c.start, reducedMotion: c.reducedMotion, colors: c.colors });
+    const rt = createRuntime(program, { state: c.start, reducedMotion: c.reducedMotion, colors: c.colors, inputs: c.inputs });
     for (const step of c.steps ?? []) {
       if (step.reducedMotion !== undefined) rt.setReducedMotion(step.reducedMotion, step.t);
       if (step.input !== undefined) assert.ok(rt.input(step.input, step.value as number, step.t), `input ${step.input} at ${step.t}s`);

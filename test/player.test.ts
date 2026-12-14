@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createPlayer } from "../src/core/player.ts";
+import { createPlayer, initialValues } from "../src/core/player.ts";
 import { toProgram } from "../src/core/to-program.ts";
 import { presets } from "../src/core/presets.ts";
 
@@ -237,4 +237,25 @@ test("colors the app names (1.8): shown from the start, moved to when the theme 
   assert.equal(player.values()["row.color"], "#ffffff");
   assert.equal(player.color("nope", "#000"), false);
   assert.equal(player.color("surface", "not a color"), false);
+});
+
+test("inputs given at the start: a bar that reads its share starts there at rest, on the server and in the player (1.17)", () => {
+  const bar = toProgram({
+    nudg: "1.9",
+    host: { events: ["live"], inputs: { share: { range: [0, 1] } } },
+    targets: ["content"],
+    values: { "content.scaleX": 0 },
+    animate: { "content.scaleX": { tween: { duration: 0.4 } } },
+    initial: "live",
+    states: { live: { set: { "content.scaleX": { input: "host.share" } } } },
+  });
+  assert.equal(initialValues(bar, { inputs: { "host.share": 0.6 } })["content.scaleX"], 0.6);
+  let now = 5;
+  const frames: number[] = [];
+  const p = createPlayer(bar, { host: { now: () => now, frame: () => () => {} }, inputs: { "host.share": 0.6 }, onFrame: (v) => frames.push(v["content.scaleX"] as number) });
+  now = 5.1;
+  assert.equal(p.values()["content.scaleX"], 0.6);
+  assert.ok(frames.every((v) => v === 0.6), `never from 0: ${frames}`);
+  assert.equal(p.runtime.resting(0), true);
+  p.destroy();
 });

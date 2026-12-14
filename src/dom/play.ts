@@ -26,6 +26,8 @@ export interface PlayOptions<C extends NudgContract = NudgContract> extends Feed
   clock?: "realtime" | "manual";
   /** Leaf state paths to start in instead of `initial`, e.g. ["on"]. */
   state?: C["states"][];
+  /** App inputs known before the first frame (1.17), e.g. { "host.share": 0.6 }: a state that reads one starts at its value, at rest. */
+  inputs?: Partial<Record<C["inputs"], number>>;
   /** Called with the active states after any event changes them. */
   onState?: (state: C["states"][]) => void;
   /** Reduced motion (v0.3). Default: the system's prefers-reduced-motion setting, followed as it changes. */
@@ -155,7 +157,7 @@ export function play<C extends NudgContract = NudgContract>(program: Program, ro
     if (first instanceof Element) return first;
     return root instanceof Element ? root : typeof document === "undefined" ? undefined : document.documentElement;
   };
-  const runtime = createRuntime(program, { state: options.state, reducedMotion: options.reducedMotion ?? system?.matches === true, colors: colorNames.length ? readColors(colorNames, colorSource(), options.colors) : undefined });
+  const runtime = createRuntime(program, { state: options.state, inputs: options.inputs as Record<string, number> | undefined, reducedMotion: options.reducedMotion ?? system?.matches === true, colors: colorNames.length ? readColors(colorNames, colorSource(), options.colors) : undefined });
   // A color the app supplied itself stays, until it supplies another.
   const supplied = new Set<string>();
   // `snap` when the first element binds: its theme (variables set on a container) is where things are.

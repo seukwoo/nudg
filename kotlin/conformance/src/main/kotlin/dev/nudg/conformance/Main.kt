@@ -26,7 +26,8 @@ fun main(args: Array<String>) {
         try {
             val program = Program.decode(File(dir, "programs/" + file.name.removeSuffix(".json") + ".program.json").readText())
             val colors = (c["colors"] as? Map<*, *>)?.entries?.associate { (k, v) -> k as String to v as String } ?: emptyMap()
-            val rt = Runtime(program, (c["start"] as? List<*>)?.map { it as String } ?: emptyList(), c["reducedMotion"] as? Boolean ?: false, colors)
+            val inputs = (c["inputs"] as? Map<*, *>)?.entries?.associate { (k, v) -> k as String to (v as Number).toDouble() } ?: emptyMap()
+            val rt = Runtime(program, (c["start"] as? List<*>)?.map { it as String } ?: emptyList(), c["reducedMotion"] as? Boolean ?: false, colors, inputs)
             val problems = ArrayList<String>()
             for (s in steps) {
                 val step = s as Map<*, *>

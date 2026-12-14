@@ -236,7 +236,7 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
   }
 
   // Selectors.
-  const selectorOf = (target: string) => options.targets?.[target] ?? `[data-nudg="${target}"]`;
+  const selectorOf = (target: string) => one(options.targets?.[target] ?? `[data-nudg="${target}"]`);
   const conditions = new Map<string, { selector: string; on: "self" | string }>();
   for (const r of regions) {
     const pseudo = pseudoStates(r.machine);
@@ -754,3 +754,21 @@ export function formatToCss(r: CssResult): string {
 }
 
 export type { State };
+
+/**
+ * A selector list (`.card, .bcard`) as one selector: `:is(.card, .bcard)`, so a state or pseudo-class
+ * appended to it applies to every entry, not only the last.
+ */
+function one(selector: string): string {
+  let depth = 0;
+  let quote = "";
+  for (const ch of selector) {
+    if (quote) {
+      if (ch === quote) quote = "";
+    } else if (ch === '"' || ch === "'") quote = ch;
+    else if (ch === "(" || ch === "[") depth++;
+    else if (ch === ")" || ch === "]") depth--;
+    else if (ch === "," && depth === 0) return `:is(${selector.trim()})`;
+  }
+  return selector;
+}

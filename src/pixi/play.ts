@@ -12,7 +12,7 @@ import { createPlayer, type HeadlessOptions, type HeadlessPlayer } from "../core
 import { PointerTracker, draggableTargets, pinchableTargets } from "../core/pointer.ts";
 import type { FiredCue, Value } from "../core/runtime.ts";
 import type { NudgContract, Program } from "../core/types.ts";
-import { playFeedback, type FeedbackOptions } from "../dom/feedback.ts";
+import { playFeedback, prepareFeedback, type FeedbackOptions } from "../dom/feedback.ts";
 import { propertiesByTarget } from "../dom/style.ts";
 
 /** A federated pointer event, as Pixi passes it to listeners. */
@@ -202,6 +202,7 @@ export function playPixi<C extends NudgContract = NudgContract>(program: Program
   };
 
   const { bind: _bind, ticker: _ticker, start, onCue, sounds: _s, sound: _so, haptics: _h, reducedMotion, ...rest } = options;
+  if (!onCue) prepareFeedback(options);
   player = createPlayer<C>(program, {
     ...rest,
     host,

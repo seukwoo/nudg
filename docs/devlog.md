@@ -635,3 +635,11 @@ After 1.6.0, PlaySnack's motion code was read for what nudg should have done its
 - **Cause.** The spec says the first frame uses the app inputs the host gives. But the runtime had no way to take them at the start. The adapters replayed them with `input()` once the player existed, and a state that reads an input moves to a new sample with its motion. `initialValues` did the same at time 0, so even the server's first frame showed 0.
 - **Resolution.** Runtimes take `inputs` when they start (TypeScript, Swift, Kotlin). They are samples at time 0, before anything moves, so a state that reads one starts at its value, at rest. `createPlayer`, `play`/`playDoc`, React and React Native pass them through, and `initialValues` uses them. Cases: `start-inputs`, `start-inputs-later`.
 - **Lesson.** "The first frame uses what the host gives" has to be a runtime option, not a replay after the start: a replay is an event, and events move things.
+
+## 2026-12-15: A soft bounce was as loud as a hard one on iPhone
+
+- **Problem.** PlaySnack's golf sets each bounce's loudness from its speed (`intensity` from an input). On iOS every bounce played at full volume, and rapid bounces could lag.
+- **Cause.** The DOM adapter played sounds with a cloned `HTMLAudioElement` and set `volume`. iOS treats an audio element's volume as read-only, and each clone loads and starts on its own.
+- **Resolution.** Sounds are decoded once into Web Audio buffers when the player starts and play through a gain at the cue's intensity, with pitch as the source's rate. The shared context is resumed on the first gesture (and again after an interruption). Where the browser has an audio session on `"auto"`, it becomes `"ambient"`, so effects follow the silent switch. An audio element stays as the fallback. Checked in Chrome; the silent switch still needs an iPhone (#201).
+- **Lesson.** A property that silently does nothing on one platform looks like working code everywhere else. When a cue's number matters (loudness carries the game's feel), test the path on the platform that ignores it.
+

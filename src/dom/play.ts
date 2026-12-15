@@ -9,7 +9,7 @@ import { composeStyle, releaseStyle } from "./compose.ts";
 import { propertiesByTarget, styleOf } from "./style.ts";
 import { measureElement } from "./measure.ts";
 import { createRuntime, type FiredCue, type Runtime, type Value } from "../core/runtime.ts";
-import { playFeedback, type FeedbackOptions } from "./feedback.ts";
+import { playFeedback, prepareFeedback, type FeedbackOptions } from "./feedback.ts";
 import { drawText } from "./text.ts";
 import { clearPieces, drawPieces } from "./pieces.ts";
 import { cssColorToHex, readColors, watchTheme } from "./colors.ts";
@@ -158,6 +158,7 @@ export function play<C extends NudgContract = NudgContract>(program: Program, ro
     return root instanceof Element ? root : typeof document === "undefined" ? undefined : document.documentElement;
   };
   const runtime = createRuntime(program, { state: options.state, inputs: options.inputs as Record<string, number> | undefined, reducedMotion: options.reducedMotion ?? system?.matches === true, colors: colorNames.length ? readColors(colorNames, colorSource(), options.colors) : undefined });
+  prepareFeedback(options);
   // A color the app supplied itself stays, until it supplies another.
   const supplied = new Set<string>();
   // `snap` when the first element binds: its theme (variables set on a container) is where things are.

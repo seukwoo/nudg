@@ -8,12 +8,26 @@
 // Web Audio is what makes a soft bounce quieter there; it also starts without the load lag of a
 // fresh element. Where there is no Web Audio, or a file can't be fetched (a cross-origin URL
 // without CORS), or it is still decoding, an audio element plays it instead.
+//
+// Every sound goes through one output, whose level is `setSoundVolume` (1.19). A sound may carry
+// its own level and a shortest gap between two starts, and `voices` caps how many play at once,
+// so a ball bouncing many times a second doesn't stack copies of its landing.
 
 import type { FiredCue } from "../core/runtime.ts";
 
+/**
+ * A sound: its URL, or the URL with how it plays (1.19). `volume` (0–1, default 1) is the file's own
+ * level, multiplied by each cue's intensity. `gap` is the shortest time in seconds between two starts of it:
+ * a cue that comes sooner plays nothing.
+ */
+export type Sound = string | { url: string; volume?: number; gap?: number };
+
 export interface FeedbackOptions {
-  /** Sound names to URLs: { pop: "/sfx/pop.mp3" }. A cue whose sound isn't here plays no sound. */
-  sounds?: Record<string, string>;
+  /** Sound names to URLs, or to a URL with its level and gap: { pop: "/sfx/pop.mp3", land: { url: "/sfx/land.mp3", volume: 0.4, gap: 0.04 } }.
+   *  A cue whose sound isn't here plays no sound. */
+  sounds?: Record<string, Sound>;
+  /** At most this many sounds at once, across players (1.19): a new one cuts the oldest, with a short fade. Default: no limit. */
+  voices?: number;
   /** Default true. The app's mute: false plays no sounds. A function is asked at each cue, so it follows the
    *  app's switch while the player runs. */
   sound?: boolean | (() => boolean);
@@ -45,6 +59,18 @@ const loaded = new Map<string, HTMLAudioElement>();
 const buffers = new Map<string, AudioBuffer | "loading" | "failed">();
 /** The shared context: undefined until a sound needs it, null where there is none. */
 let context: AudioContext | null | undefined;
+/** The one output every sound goes through, and its level. */
+let output: GainNode | undefined;
+let master = 1;
+/** Sounds playing now, oldest first. */
+interface Voice {
+  cut(): void;
+  level(): void;
+}
+const voices: Voice[] = [];
+/** When each URL last started, in seconds, for `gap`. */
+const lastStart = new Map<string, number>();
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
 
 /** A switch: on unless false, or what its function says now. */
 const on = (v: boolean | (() => boolean) | undefined) => (typeof v === "function" ? v() !== false : v !== false);
@@ -69,6 +95,9 @@ function audioContext(): AudioContext | null {
   } catch {
     return (context = null);
   }
+  output = context.createGain();
+  output.gain.value = master;
+  output.connect(context.destination);
   unlock(context);
   return context;
 }
@@ -99,6 +128,18 @@ function unlock(ctx: AudioContext) {
   start();
 }
 
+/**
+ * The level every nudg sound plays at, 0–1 (1.19). It applies at once to sounds already playing,
+ * so 0 is a mute that silences them too. Default 1.
+ */
+export function setSoundVolume(volume: number): void {
+  master = Number.isFinite(volume) ? clamp01(volume) : 1;
+  if (context && output) output.gain.setTargetAtTime(master, context.currentTime, 0.01);
+  for (const v of voices) v.level();
+}
+
+const urlOf = (sound: Sound) => (typeof sound === "string" ? sound : sound.url);
+
 /** Starts fetching and decoding a sound, once. */
 function decode(ctx: AudioContext, url: string) {
   if (buffers.has(url) || typeof fetch !== "function") return;
@@ -119,17 +160,28 @@ function decode(ctx: AudioContext, url: string) {
 export function prepareFeedback(options: FeedbackOptions): void {
   if (!options.sounds || !on(options.sound)) return;
   const ctx = audioContext();
-  if (ctx) for (const url of Object.values(options.sounds)) decode(ctx, url);
+  if (ctx) for (const sound of Object.values(options.sounds)) decode(ctx, urlOf(sound));
 }
 
 export function playFeedback(cue: FiredCue, options: FeedbackOptions): void {
   if (cue.haptic && on(options.haptics) && cue.intensity > 0) haptic(cue.haptic, cue.intensity);
-  const url = cue.sound ? options.sounds?.[cue.sound] : undefined;
-  if (!url || !on(options.sound) || !(cue.intensity > 0)) return;
+  const sound = cue.sound ? options.sounds?.[cue.sound] : undefined;
+  if (!sound || !on(options.sound) || !(cue.intensity > 0)) return;
+  const url = urlOf(sound);
+  const own = typeof sound === "object" && sound.volume !== undefined && Number.isFinite(sound.volume) ? clamp01(sound.volume) : 1;
+  const volume = clamp01(cue.intensity) * own;
+  if (!(volume > 0)) return;
+  const gap = typeof sound === "object" && sound.gap !== undefined && sound.gap > 0 ? sound.gap : 0;
+  const t = now();
+  const last = lastStart.get(url);
+  if (gap && last !== undefined && t - last < gap) return;
+  lastStart.set(url, t);
+  const limit = options.voices !== undefined && options.voices >= 1 ? Math.floor(options.voices) : Infinity;
+  while (voices.length >= limit) voices.shift()!.cut();
   // A pitch in semitones, as a speed change that doesn't keep the pitch.
   const rate = cue.pitch ? Math.pow(2, cue.pitch / 12) : 1;
   const ctx = audioContext();
-  if (ctx) {
+  if (ctx && output) {
     const buffer = buffers.get(url);
     if (buffer === undefined) decode(ctx, url);
     if (ctx.state !== "running") void ctx.resume().catch(() => {});
@@ -138,9 +190,23 @@ export function playFeedback(cue: FiredCue, options: FeedbackOptions): void {
       source.buffer = buffer;
       source.playbackRate.value = rate;
       const gain = ctx.createGain();
-      gain.gain.value = clamp01(cue.intensity);
+      gain.gain.value = volume;
       source.connect(gain);
-      gain.connect(ctx.destination);
+      gain.connect(output);
+      const voice: Voice = {
+        cut() {
+          // A short fade, so the cut doesn't click.
+          const at = ctx.currentTime;
+          gain.gain.setValueAtTime(gain.gain.value, at);
+          gain.gain.linearRampToValueAtTime(0, at + 0.015);
+          try {
+            source.stop(at + 0.015);
+          } catch {}
+        },
+        level() {},
+      };
+      voices.push(voice);
+      source.addEventListener?.("ended", () => drop(voice));
       source.start();
       return;
     }
@@ -149,14 +215,31 @@ export function playFeedback(cue: FiredCue, options: FeedbackOptions): void {
   let base = loaded.get(url);
   if (!base) loaded.set(url, (base = new Audio(url)));
   const audio = base.cloneNode() as HTMLAudioElement;
-  try {
-    audio.volume = clamp01(cue.intensity);
-  } catch {}
+  const voice: Voice = {
+    cut() {
+      try {
+        audio.pause();
+      } catch {}
+    },
+    level() {
+      try {
+        audio.volume = volume * master;
+      } catch {}
+    },
+  };
+  voice.level();
   if (rate !== 1) {
     (audio as HTMLAudioElement & { preservesPitch?: boolean }).preservesPitch = false;
     audio.playbackRate = rate;
   }
-  void audio.play().catch(() => {});
+  voices.push(voice);
+  audio.addEventListener?.("ended", () => drop(voice));
+  void audio.play().catch(() => drop(voice));
+}
+
+function drop(voice: Voice) {
+  const i = voices.indexOf(voice);
+  if (i >= 0) voices.splice(i, 1);
 }
 
 function haptic(name: string, intensity: number) {

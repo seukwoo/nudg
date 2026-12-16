@@ -26,7 +26,7 @@ export interface PlayOptions<C extends NudgContract = NudgContract> extends Feed
   clock?: "realtime" | "manual";
   /** Leaf state paths to start in instead of `initial`, e.g. ["on"]. */
   state?: C["states"][];
-  /** App inputs known before the first frame (1.17), e.g. { "host.share": 0.6 }: a state that reads one starts at its value, at rest. */
+  /** App inputs known before the first frame (1.18), e.g. { "host.share": 0.6 }: a state that reads one starts at its value, at rest. */
   inputs?: Partial<Record<C["inputs"], number>>;
   /** Called with the active states after any event changes them. */
   onState?: (state: C["states"][]) => void;

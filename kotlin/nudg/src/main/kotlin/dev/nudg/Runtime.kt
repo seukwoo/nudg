@@ -156,7 +156,7 @@ private val REDUCED: Motion = Motion.Tween(0.15, Ease.Linear)
 private val LAYOUT_NAMES = setOf("x", "y", "width", "height", "naturalWidth", "naturalHeight")
 
 /** `colors`: the colors the file names (1.8) as the app's theme has them, as hex, shown from the start. */
-/** [inputs]: app inputs the host knows before the first frame (1.17); a state that reads one starts at its value, at rest. */
+/** [inputs]: app inputs the host knows before the first frame (1.18); a state that reads one starts at its value, at rest. */
 class Runtime(val program: Program, state: List<String> = emptyList(), reducedMotion: Boolean = false, colors: Map<String, String> = emptyMap(), inputs: Map<String, Double> = emptyMap()) {
     private val startInputs = inputs
     private var reduced = reducedMotion

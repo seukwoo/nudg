@@ -23,7 +23,7 @@ export interface UseNudgOptions<C extends NudgContract = NudgContract> {
   /**
    * App inputs known before mount, e.g. { "host.progress": 0.6 }: used for `style(name)`
    * on the server and the first paint, and the player starts with them, so a state that
-   * reads one starts at its value, at rest (1.17). Read once; update with `input`.
+   * reads one starts at its value, at rest (1.18). Read once; update with `input`.
    */
   inputs?: Partial<Record<C["inputs"], number>>;
   /**

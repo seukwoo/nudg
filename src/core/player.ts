@@ -21,7 +21,7 @@ export interface HeadlessOptions<C extends NudgContract = NudgContract> {
   reducedMotion?: boolean;
   /** Colors the file names (1.8), as the app's theme has them now: shown from the start. Hex, rgb() or hsl(). */
   colors?: Record<string, string>;
-  /** App inputs known before the first frame (1.17), e.g. { "host.share": 0.6 }: a state that reads one starts at its value, at rest. */
+  /** App inputs known before the first frame (1.18), e.g. { "host.share": 0.6 }: a state that reads one starts at its value, at rest. */
   inputs?: Record<string, number>;
   /** Time scale: 0.25 plays everything at quarter speed. Default 1. */
   speed?: number;

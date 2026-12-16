@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.18.0
+
+A state that reads an app input starts at its value, and web cue sounds keep their loudness on iPhone. Files and APIs from 1.17 work as before.
+
+- **Inputs at the start.** `inputs` when a player starts (`play`, `playDoc`, `createPlayer`, React and React Native `useNudg`, `initialValues`, Swift `Runtime(…, inputs:)`, Kotlin `Runtime(…, inputs = …)`) are read at time 0, so a state that reads one starts there at rest. A result bar the app already knows starts at its share instead of growing from 0. Server rendering with the same `inputs` matches the first frame. Covered by the conformance cases `start-inputs` and `start-inputs-later` on every runtime.
+- **Cue sounds through Web Audio.** The DOM and Pixi adapters decode each sound once when the player starts and play every cue through a gain at its intensity, with pitch as its rate. iOS ignores an audio element's volume, so a soft bounce now sounds soft there, and rapid cues start without lag. Audio starts on the first touch; where the browser has an audio session still on `"auto"`, it becomes `"ambient"`, so effects follow the silent switch and mix with music. An audio element stays the fallback (#201).
+- **`to-css` wraps a selector list.** A target bound to `a, b` is written as `:is(a, b)`, so a state's selector applies to both.
+
 ## 1.17.0
 
 `nudg audit` can guard an app's motion in CI, and `playEach` plays a hover. Files and APIs from 1.16 work as before.

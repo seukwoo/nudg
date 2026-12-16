@@ -131,7 +131,7 @@ export declare function toggle(options?: ToggleOptions): NudgDocument;
 
 ## @nudg/core/dom
 
-export interface FeedbackOptions { sounds?: Record<string, string>; sound?: boolean | (() => boolean); haptics?: boolean | (() => boolean); }
+export interface FeedbackOptions { sounds?: Record<string, Sound>; voices?: number; sound?: boolean | (() => boolean); haptics?: boolean | (() => boolean); }
 export interface FiredCue { t: number; sound?: string; haptic?: string; intensity: number; pitch: number; }
 export interface InitialOptions { state?: string[]; inputs?: Record<string, number>; colors?: Record<string, string>; }
 export interface NudgContract { targets: string; events: string; inputs: string; states: string; }
@@ -140,6 +140,7 @@ export interface PlayEach { get(element: Element): Player | undefined; stop(): v
 export interface PlayEachOptions<C extends NudgContract = NudgContract> extends Omit<PlayOptions<C>, "bind"> { root?: Document | Element; when?: "press" | "mount"; files?: Record<string, unknown>; }
 export interface PlayOptions<C extends NudgContract = NudgContract> extends FeedbackOptions { bind?: Partial<Record<C["targets"], Element | Element[]>>; clock?: "realtime" | "manual"; state?: C["states"][]; inputs?: Partial<Record<C["inputs"], number>>; onState?: (state: C["states"][]) => void; reducedMotion?: boolean; colors?: Partial<Record<string, string>>; onFrame?: (values: Record<string, Value>) => void; exit?: StateName<C> | StateName<C>[]; onExit?: () => void; onSettle?: (state: C["states"][]) => void; onEvent?: (item: { event: string; } | { input: string; value: number; }, t: number) => void; speed?: number; watch?: boolean; start?: C["events"]; release?: "settle" | "exit"; onCue?: (cue: FiredCue) => void; }
 export interface Player<C extends NudgContract = NudgContract> { readonly runtime: Runtime; readonly unbound: string[]; readonly unknown: string[]; send(event: C["events"]): boolean; values(): Record<string, Value>; input(name: C["inputs"], value: number): boolean; color(name: string, value: string): boolean; bind(name: C["targets"], element: Element): () => void; now(): number; render(t: number): void; present(): boolean; leaving(): boolean; setReducedMotion(on: boolean | undefined): void; destroy(): void; readonly done: Promise<void>; }
+export type Sound = string | { url: string; volume?: number; gap?: number; };
 export type StateName<C extends NudgContract> = C["states"] | LastName<C["states"]>;
 export declare function compileText(text: string, url: string | URL): Promise<CompileResult>;
 export declare function compileUrl(url: string | URL): Promise<CompileResult>;
@@ -149,10 +150,11 @@ export declare function initialValues(program: Program, options?: InitialOptions
 export declare function play<C extends NudgContract = NudgContract>(program: Program, root?: ParentNode | null, options?: PlayOptions<C>): Player<C>;
 export declare function playDoc<C extends NudgContract = NudgContract>(doc: object, root?: ParentNode | null, options?: PlayOptions<C> & { files?: Record<string, unknown>; }): Player<C>;
 export declare function playEach<C extends NudgContract = NudgContract>(file: object | ((element: Element) => object), selector: string, options?: PlayEachOptions<C>): PlayEach;
+export declare function setSoundVolume(volume: number): void;
 
 ## @nudg/core/pixi
 
-export interface FeedbackOptions { sounds?: Record<string, string>; sound?: boolean | (() => boolean); haptics?: boolean | (() => boolean); }
+export interface FeedbackOptions { sounds?: Record<string, Sound>; voices?: number; sound?: boolean | (() => boolean); haptics?: boolean | (() => boolean); }
 export interface FiredCue { t: number; sound?: string; haptic?: string; intensity: number; pitch: number; }
 export interface NudgContract { targets: string; events: string; inputs: string; states: string; }
 export interface PixiObject { x: number; y: number; rotation: number; alpha: number; scale: { x: number; y: number; }; tint?: unknown; eventMode?: string; on(event: string, fn: (e: PixiPointerEvent) => void): unknown; off(event: string, fn: (e: PixiPointerEvent) => void): unknown; }
@@ -160,10 +162,12 @@ export interface PixiPlayOptions<C extends NudgContract = NudgContract> extends 
 export interface PixiPlayer<C extends NudgContract = NudgContract> extends HeadlessPlayer<C> { bind(target: C["targets"], object: PixiObject): void; unbind(object: PixiObject): void; }
 export interface PixiPointerEvent { global: { x: number; y: number; }; pointerId: number; pointerType?: string; }
 export interface PixiTicker { add(fn: () => void): unknown; remove(fn: () => void): unknown; }
+export type Sound = string | { url: string; volume?: number; gap?: number; };
 export type StateName<C extends NudgContract> = C["states"] | LastName<C["states"]>;
 export declare function compileText(text: string, url: string | URL): Promise<CompileResult>;
 export declare function compileUrl(url: string | URL): Promise<CompileResult>;
 export declare function playPixi<C extends NudgContract = NudgContract>(program: Program, options?: PixiPlayOptions<C>): PixiPlayer<C>;
+export declare function setSoundVolume(volume: number): void;
 
 ## @nudg/core/react
 
@@ -171,10 +175,11 @@ export interface FiredCue { t: number; sound?: string; haptic?: string; intensit
 export interface Nudg<C extends NudgContract = NudgContract> { bind(name: C["targets"]): (element: Element | null) => void; state: C["states"][]; send(event: C["events"]): boolean; input(name: C["inputs"], value: number): boolean; color(name: string, value: string): boolean; present: boolean; leaving: boolean; style(name: C["targets"], options?: { svg?: boolean; }): NudgStyle; }
 export interface NudgContract { targets: string; events: string; inputs: string; states: string; }
 export interface NudgTransitionOptions { show?: string; hide?: string; hidden?: string | string[]; target?: string; files?: Record<string, unknown>; reducedMotion?: boolean; }
+export type Sound = string | { url: string; volume?: number; gap?: number; };
 export type StateName<C extends NudgContract> = C["states"] | LastName<C["states"]>;
 export interface TransitionProps { in?: boolean; appear?: boolean; children?: ReactElement; onEnter?: (node: Element | null, isAppearing: boolean) => void; onEntering?: (node: Element | null, isAppearing: boolean) => void; onEntered?: (node: Element | null, isAppearing: boolean) => void; onExit?: (node: Element | null) => void; onExiting?: (node: Element | null) => void; onExited?: (node: Element | null) => void; style?: Record<string, unknown>; timeout?: unknown; easing?: unknown; addEndListener?: unknown; }
 export interface UseNudgOnceOptions { start?: string; replay?: unknown[]; target?: string; files?: Record<string, unknown>; reducedMotion?: boolean; }
-export interface UseNudgOptions<C extends NudgContract = NudgContract> { state?: C["states"][]; inputs?: Partial<Record<C["inputs"], number>>; files?: Record<string, unknown>; reducedMotion?: boolean; exit?: StateName<C> | StateName<C>[]; onExit?: () => void; onSettle?: (state: C["states"][]) => void; colors?: Partial<Record<string, string>>; watch?: boolean; sounds?: Record<string, string>; sound?: boolean; haptics?: boolean; onCue?: (cue: FiredCue) => void; }
+export interface UseNudgOptions<C extends NudgContract = NudgContract> { state?: C["states"][]; inputs?: Partial<Record<C["inputs"], number>>; files?: Record<string, unknown>; reducedMotion?: boolean; exit?: StateName<C> | StateName<C>[]; onExit?: () => void; onSettle?: (state: C["states"][]) => void; colors?: Partial<Record<string, string>>; watch?: boolean; sounds?: Record<string, Sound>; voices?: number; sound?: boolean; haptics?: boolean; onCue?: (cue: FiredCue) => void; }
 export declare function appear(options?: AppearOptions): NudgDocument;
 export declare function drop(options?: DropOptions): NudgDocument;
 export declare function hover(options?: HoverOptions): NudgDocument;
@@ -182,6 +187,7 @@ export declare function nudgTransition(source?: Program | object, options?: Nudg
 export declare function pop(options?: PopOptions): NudgDocument;
 export declare const presets: { press: typeof press; hover: typeof hover; toggle: typeof toggle; toast: typeof toast; appear: typeof appear; pop: typeof pop; drop: typeof drop; shake: typeof shake; };
 export declare function press(options?: PressOptions): NudgDocument;
+export declare function setSoundVolume(volume: number): void;
 export declare function shake(options?: ShakeOptions): NudgDocument;
 export declare function toast(options?: ToastOptions): NudgDocument;
 export declare function toggle(options?: ToggleOptions): NudgDocument;

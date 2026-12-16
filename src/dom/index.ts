@@ -8,4 +8,5 @@ export { cssText, initialStyles, initialValues } from "./style.ts";
 export type { InitialOptions, NudgStyle } from "./style.ts";
 export type { NudgContract, StateName } from "../core/types.ts";
 export type { FiredCue } from "../core/runtime.ts";
-export type { FeedbackOptions } from "./feedback.ts";
+export { setSoundVolume } from "./feedback.ts";
+export type { FeedbackOptions, Sound } from "./feedback.ts";

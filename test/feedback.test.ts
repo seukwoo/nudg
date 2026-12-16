@@ -48,6 +48,8 @@ function fakeAudio() {
   const played: { gain: number; rate: number }[] = [];
   const fetched: string[] = [];
   const listeners = new Map<string, () => void>();
+  const cut: number[] = [];
+  const gains: { gain: { value: number } }[] = [];
   class FakeContext {
     state = "suspended";
     destination = {};
@@ -59,12 +61,26 @@ function fakeAudio() {
     decodeAudioData(data: ArrayBuffer) {
       return Promise.resolve({ decoded: data.byteLength });
     }
+    currentTime = 0;
     createBufferSource() {
-      const source = { buffer: null, playbackRate: { value: 1 }, connect: (g: { gain: { value: number } }) => void (source.gain = g), gain: { gain: { value: NaN } }, start: () => played.push({ gain: source.gain.gain.value, rate: source.playbackRate.value }) };
+      const source = {
+        buffer: null,
+        playbackRate: { value: 1 },
+        gain: { gain: { value: NaN } },
+        connect: (g: { gain: { value: number } }) => void (source.gain = g),
+        addEventListener() {},
+        start: () => played.push({ gain: source.gain.gain.value, rate: source.playbackRate.value }),
+        stop: () => cut.push(source.gain.gain.value),
+      };
       return source;
     }
     createGain() {
-      return { gain: { value: 1 }, connect() {} };
+      const gain = {
+        gain: { value: 1, setTargetAtTime: (v: number) => void (gain.gain.value = v), setValueAtTime() {}, linearRampToValueAtTime() {} },
+        connect() {},
+      };
+      gains.push(gain);
+      return gain;
     }
   }
   const g = globalThis as Record<string, unknown>;
@@ -90,7 +106,7 @@ function fakeAudio() {
     }
   };
   const restore = () => Object.assign(g, saved);
-  return { played, fetched, listeners, elements, restore };
+  return { played, fetched, listeners, elements, restore, cut, gains };
 }
 
 test("cue sounds play through Web Audio: decoded once, intensity as gain, pitch as rate; an element until then", async () => {
@@ -162,12 +178,43 @@ test("in Chrome, a cue sound decodes and plays through a gain at its intensity o
     await new Promise((r) => setTimeout(r, 300));
     const result = await browser.evaluate(`(() => {
       const { playFeedback, options } = window.__fb;
+      // The first gain is the one output every sound goes through; then each cue's own.
       playFeedback({ t: 0, sound: "putt", intensity: 0.25, pitch: -12 }, options);
-      return { started: window.__started, gains: window.__gains.map((g) => g.gain.value) };
+      return { started: window.__started, gains: window.__gains.slice(1).map((g) => g.gain.value) };
     })()`);
     assert.deepEqual(result, { started: [0.5], gains: [0.25] });
   } finally {
     await browser.close();
     await close();
+  }
+});
+
+test("sounds: a file's own level, a gap between starts, a cap on voices, and one output level for all", async () => {
+  const audio = fakeAudio();
+  try {
+    const fresh = "../src/dom/feedback.ts?mix";
+    const { playFeedback, prepareFeedback, setSoundVolume }: typeof import("../src/dom/feedback.ts") = await import(fresh);
+    const options = { sounds: { land: { url: "/sfx/land.mp3", volume: 0.5, gap: 0.05 }, swing: "/sfx/swing.mp3" }, voices: 2 };
+    const cue = (sound: string, intensity: number) => ({ t: 0, sound, intensity, pitch: 0 });
+    prepareFeedback(options);
+    audio.listeners.get("pointerdown")?.();
+    await new Promise((r) => setTimeout(r, 0));
+    const output = audio.gains[0];
+
+    playFeedback(cue("land", 0.8), options);
+    playFeedback(cue("land", 1), options);
+    assert.deepEqual(audio.played, [{ gain: 0.4, rate: 1 }], "the file's 0.5 times the cue's 0.8; the second landing within 50 ms plays nothing");
+    await new Promise((r) => setTimeout(r, 60));
+    playFeedback(cue("land", 1), options);
+    playFeedback(cue("swing", 1), options);
+    assert.equal(audio.played.length, 3);
+    assert.deepEqual(audio.cut, [0.4], "a third voice over the cap of 2 cuts the oldest");
+
+    setSoundVolume(0.25);
+    assert.equal(output.gain.value, 0.25, "one output every sound goes through, already playing ones too");
+    setSoundVolume(Number.NaN);
+    assert.equal(output.gain.value, 1);
+  } finally {
+    audio.restore();
   }
 });

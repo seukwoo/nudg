@@ -201,7 +201,7 @@ export function playPixi<C extends NudgContract = NudgContract>(program: Program
     },
   };
 
-  const { bind: _bind, ticker: _ticker, start, onCue, sounds: _s, sound: _so, haptics: _h, reducedMotion, ...rest } = options;
+  const { bind: _bind, ticker: _ticker, start, onCue, sounds: _s, sound: _so, voices: _v, haptics: _h, reducedMotion, ...rest } = options;
   if (!onCue) prepareFeedback(options);
   player = createPlayer<C>(program, {
     ...rest,

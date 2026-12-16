@@ -16,6 +16,9 @@ export type { UseNudgOnceOptions } from "./once.ts";
 export type { NudgTransitionOptions, TransitionProps } from "./transition.ts";
 export type { NudgContract, StateName } from "../core/types.ts";
 export type { FiredCue } from "../core/runtime.ts";
+export { setSoundVolume } from "../dom/feedback.ts";
+export type { Sound } from "../dom/feedback.ts";
+import type { Sound } from "../dom/feedback.ts";
 
 export interface UseNudgOptions<C extends NudgContract = NudgContract> {
   /** Leaf state paths to start in instead of `initial`, e.g. ["on"] for a toggle that mounts checked. */
@@ -50,8 +53,11 @@ export interface UseNudgOptions<C extends NudgContract = NudgContract> {
   colors?: Partial<Record<string, string>>;
   /** Follow the state a component library shows on the bound elements (data-state, aria-*); see PlayOptions.watch. */
   watch?: boolean;
-  /** Sound names to URLs for the file's cues (1.3): { pop: "/sfx/pop.mp3" }. Read when a cue fires, so it can change. */
-  sounds?: Record<string, string>;
+  /** Sound names to URLs for the file's cues (1.3): { pop: "/sfx/pop.mp3" }, or to a URL with its level and gap (1.19,
+   *  see `Sound`). Read when a cue fires, so it can change. */
+  sounds?: Record<string, Sound>;
+  /** At most this many sounds at once, across players (1.19); see PlayOptions.voices. */
+  voices?: number;
   /** Default true. The app's mute: false plays no sounds. */
   sound?: boolean;
   /** Default true. False plays no haptics. */
@@ -146,6 +152,9 @@ export function useNudg<C extends NudgContract = NudgContract>(source: Program |
       },
       get sound() {
         return feedback.current.sound;
+      },
+      get voices() {
+        return feedback.current.voices;
       },
       get haptics() {
         return feedback.current.haptics;

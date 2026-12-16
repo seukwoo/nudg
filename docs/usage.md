@@ -640,7 +640,7 @@ const player = playPixi(toProgram(press), { bind: { button }, ticker: app.ticker
 The Swift runtime runs the same files on Apple platforms. Add it with Swift Package Manager by this repository's URL (Xcode: File › Add Package Dependencies), from a release tag:
 
 ```swift
-.package(url: "https://github.com/seukwoo/nudg", from: "1.17.0")
+.package(url: "https://github.com/seukwoo/nudg", from: "1.18.0")
 // targets: .product(name: "Nudg", package: "nudg"), .product(name: "NudgSwiftUI", package: "nudg")
 ```
 
@@ -677,7 +677,7 @@ The Kotlin runtime (plain JVM, no dependencies) reads compiled programs like the
 
 ```kotlin
 // settings.gradle.kts: dependencyResolutionManagement { repositories { google(); mavenCentral(); maven("https://jitpack.io") } }
-implementation("com.github.seukwoo.nudg:compose:1.17.0")   // brings com.github.seukwoo.nudg:nudg
+implementation("com.github.seukwoo.nudg:compose:1.18.0")   // brings com.github.seukwoo.nudg:nudg
 ```
 
 Compile files with `npx @nudg/core compile toggle.nudg.json --out app/src/main/assets/toggle.program.json`.
@@ -708,7 +708,7 @@ const player = play(program, document.querySelector(".settings"));
 - **Input:** `pointerdown` is `down`, `click` is `tap` (so keyboard activation of a button also taps), and a release is `up` over the element or `cancel` outside it. For targets the file drags, travel past 4 px is `dragstart`, pointer moves become `drag.x` / `drag.y` samples, the release adds `dragend`, the click that follows is no tap (for any player, so a button of another player inside a swipeable row doesn't tap either), and `touch-action` keeps the page from scrolling instead: `pan-y` for a target the file drags only sideways (it reads `drag.x` alone), so a list of swipeable rows still scrolls, `pan-x` for one dragged only up and down, and `none` otherwise. Pointer enter and leave (not touch) are `hoverstart` / `hoverend`; `focus` and `blur` map directly.
 - **Keyboard (0.3):** a `keydown` on a bound element (or inside it) becomes `target.key.<name>` when the file has a transition for it; the browser default is then prevented. Keys the file doesn't listen for pass through. `reducedMotion` in the options overrides the system `prefers-reduced-motion`, which the adapter follows by default, as it changes; `player.setReducedMotion(on)` changes it on a running player (`undefined` follows the system again). `destroy()` and an unbind put back the inline styles the element had before it was bound.
 - **Several players on one element compose** (a shared press file on a card that also rises in), as stacked modifiers do on SwiftUI and Compose. The element's own transform, inline or from a stylesheet, stays outermost, so a badge centred with `translate(-50%, -50%)` presses about its own centre. Each player's transform follows in the order they bound the element, and opacities multiply. A size or color that two players write can't be combined: the last one bound keeps it, and the adapter warns once. When the last player lets go, the element's own inline values come back. `player.values()` returns the values last applied, and `onFrame(values)` is called after every applied frame, for `aria-valuenow` and the like.
-- **Server rendering:** `initialStyles(program, { state, inputs })` returns each target's first frame as a style object, without a DOM, and `cssText(style)` turns one into an inline `style` attribute, for any server or template: `<div data-nudg="toast" style="${cssText(styles.toast)}">`. Play the page with the same `state` and `inputs` (a `playDoc` option, 1.17), and nothing jumps: a state that reads an input starts at its value, at rest. React's `style(name)` is the same computation.
+- **Server rendering:** `initialStyles(program, { state, inputs })` returns each target's first frame as a style object, without a DOM, and `cssText(style)` turns one into an inline `style` attribute, for any server or template: `<div data-nudg="toast" style="${cssText(styles.toast)}">`. Play the page with the same `state` and `inputs` (a `playDoc` option, 1.18), and nothing jumps: a state that reads an input starts at its value, at rest. React's `style(name)` is the same computation.
 - **State in CSS:** every bound element carries `data-nudg-state` with the active states (`"checked/on press/up"`), so styles can depend on state without any code: `.spinner[data-nudg-state~="refreshing"] { animation: spin 0.8s linear infinite }`. This is how continuous decoration such as a loading spin is done today.
 - **Settle:** `onSettle(state)` is called each time every value has come to rest after something moved or the state changed, once per rest; pending timers don't delay it. The rules are in [the spec](spec.md#rest-and-lifecycle), and the headless player, React, React Native, SwiftUI and Compose report it the same way.
 - **Exits:** `{ exit: "hidden", onExit }` names the states that mean gone. `player.present()` turns false, and `onExit` is called once, when the machine has entered one of them from elsewhere and every value has settled: remove or hide the element then, so the exit motion is seen. Mounting in an exit state doesn't count as an exit. `player.leaving()` is true while the way out plays.

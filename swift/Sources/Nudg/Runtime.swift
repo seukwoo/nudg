@@ -228,7 +228,7 @@ public final class Runtime {
   private func loopPlays(_ key: String) -> Bool { !reduced || (fades && key.hasSuffix(".opacity")) }
 
   /** `colors`: the colors the file names (1.8) as the app's theme has them, as hex, shown from the start. */
-  /// `inputs`: app inputs the host knows before the first frame (1.17); a state that reads one starts at its value, at rest.
+  /// `inputs`: app inputs the host knows before the first frame (1.18); a state that reads one starts at its value, at rest.
   public init(_ program: Program, state: [String] = [], reducedMotion: Bool = false, colors: [String: String] = [:], inputs startInputs: [String: Double] = [:]) throws {
     self.program = program
     self.reduced = reducedMotion

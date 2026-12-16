@@ -53,7 +53,7 @@ export interface RuntimeOptions {
   /** Colors the app names (1.8), as hex, in place of their defaults from the start. */
   colors?: Record<string, string>;
   /**
-   * App inputs the host knows before the first frame (1.17), e.g. { "host.share": 0.6 }: a state
+   * App inputs the host knows before the first frame (1.18), e.g. { "host.share": 0.6 }: a state
    * that reads one starts at its value, at rest, instead of moving there from 0.
    */
   inputs?: Record<string, number>;

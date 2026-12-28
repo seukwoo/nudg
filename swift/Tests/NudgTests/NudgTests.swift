@@ -99,7 +99,12 @@ final class SwiftUITests: XCTestCase {
         now = now.addingTimeInterval(1.0 / 60)
         _ = model.values(at: now)
       }
-      RunLoop.main.run(until: Date().addingTimeInterval(0.05)) // what frames report is published after them
+      // What frames report is published after them, on the main queue: wait until a block queued
+      // behind those has run, not for a fixed time, which a slow simulator can outlast.
+      var flushed = false
+      DispatchQueue.main.async { flushed = true }
+      let deadline = Date().addingTimeInterval(10)
+      while !flushed && Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
     }
     model.send("track.tap")
     frames(until: 0.05)

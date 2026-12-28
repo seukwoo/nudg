@@ -332,3 +332,25 @@ final class CompareTests: XCTestCase {
   }
   #endif
 }
+
+/** The rules sounds share the speakers by (1.19), the same as the web adapter's. */
+final class SoundMixTests: XCTestCase {
+  final class Voice {}
+
+  func testLevelGapAndVoiceCap() {
+    let mix = SoundMix<Voice>(voices: 2)
+    let land = SoundMixing(volume: 0.5, gap: 0.05)
+    XCTAssertEqual(mix.admit("land", intensity: 0.8, mixing: land, at: 0), 0.4, "the file's level times the cue's intensity")
+    XCTAssertNil(mix.admit("land", intensity: 1, mixing: land, at: 0.01), "a second landing within the gap plays nothing")
+    XCTAssertEqual(mix.admit("land", intensity: 1, mixing: land, at: 0.06), 0.5)
+    XCTAssertEqual(mix.admit("swing", intensity: 2, at: 0.06), 1, "intensity is clamped; no mixing means the cue's own")
+    XCTAssertNil(mix.admit("swing", intensity: 0, at: 1), "a silent cue plays nothing")
+
+    let a = Voice(), b = Voice(), c = Voice()
+    XCTAssertTrue(mix.started(a).isEmpty)
+    XCTAssertTrue(mix.started(b).isEmpty)
+    XCTAssertTrue(mix.started(c).first === a, "a third voice over the cap of 2 cuts the oldest")
+    mix.ended { $0 === b }
+    XCTAssertEqual(mix.active.count, 1)
+  }
+}

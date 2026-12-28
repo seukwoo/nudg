@@ -74,3 +74,6 @@ jobs:
       - name: Conformance suite on the Kotlin runtime
         working-directory: kotlin
         run: ./gradlew :conformance:run --args="../spec/conformance" --no-daemon -q
+      - name: Kotlin unit tests (sound mixing)
+        working-directory: kotlin
+        run: ./gradlew :nudg:test --no-daemon -q

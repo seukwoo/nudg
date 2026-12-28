@@ -12,6 +12,49 @@ import Foundation
 import Nudg
 import SwiftUI
 
+/** One playing sound: the player and the level it was asked for, before the output level. */
+final class NudgVoice {
+  let player: AVAudioPlayer
+  let level: Double
+  init(_ player: AVAudioPlayer, level: Double) {
+    self.player = player
+    self.level = level
+  }
+}
+
+/**
+ * Where every model's sounds play (1.19). `volume` is the one output level, 0–1, applied at
+ * once to sounds already playing, so 0 silences them too: `NudgSoundOutput.volume = 0.5`.
+ */
+@MainActor
+public enum NudgSoundOutput {
+  static let mix = SoundMix<NudgVoice>()
+  public static var volume: Double = 1 {
+    didSet {
+      if !volume.isFinite { volume = 1; return }
+      if volume < 0 || volume > 1 { volume = min(1, max(0, volume)); return }
+      for v in mix.active { v.player.volume = Float(v.level * volume) }
+    }
+  }
+
+  static func play(_ url: URL, intensity: Double, pitch: Double, mixing: SoundMixing, voices: Int?) {
+    guard let level = mix.admit(url.absoluteString, intensity: intensity, mixing: mixing, at: ProcessInfo.processInfo.systemUptime),
+      let player = try? AVAudioPlayer(contentsOf: url)
+    else { return }
+    player.enableRate = true
+    player.rate = Float(pow(2, pitch / 12))
+    player.volume = Float(level * volume)
+    mix.ended { !$0.player.isPlaying }
+    mix.voices = voices
+    for old in mix.started(NudgVoice(player, level: level)) {
+      // A short fade, so the cut doesn't click.
+      old.player.setVolume(0, fadeDuration: 0.015)
+      DispatchQueue.main.asyncAfter(deadline: .now() + 0.03) { old.player.stop() }
+    }
+    player.play()
+  }
+}
+
 @MainActor
 public final class NudgModel: ObservableObject {
   public let runtime: Runtime
@@ -29,13 +72,17 @@ public final class NudgModel: ObservableObject {
   private var inFrame = false
   /** Sound names to files for the file's cues (1.3): ["pop": Bundle.main.url(forResource: "pop", withExtension: "caf")!]. */
   public var sounds: [String: URL] = [:]
+  /** A sound's own level and shortest gap between starts (1.19): ["land": SoundMixing(volume: 0.4, gap: 0.04)]. The level multiplies
+   *  each cue's intensity; a cue sooner than the gap after the last start plays nothing. Sounds not listed play at their cue's intensity. */
+  public var soundMixing: [String: SoundMixing] = [:]
+  /** At most this many sounds at once, across models (1.19): a new one cuts the oldest, with a short fade. Nil (the default) is no limit. */
+  public var voices: Int?
   /** The app's mute: false plays no sounds. */
   public var sound = true
   /** False plays no haptics. */
   public var haptics = true
   /** A cue came due (1.3), after its haptic and sound were played: for custom names or your own audio. */
   public var onCue: ((FiredCue) -> Void)?
-  private var playing: [AVAudioPlayer] = []
   /** What NudgCompare mirrors into the other version: every event and input sample sent here. */
   var onSend: ((String) -> Void)?
   var onInput: ((String, Double) -> Void)?
@@ -102,13 +149,8 @@ public final class NudgModel: ObservableObject {
     publish {
       for cue in due {
         if self.haptics, let name = cue.haptic, cue.intensity > 0 { playHaptic(name, cue.intensity) }
-        if self.sound, let name = cue.sound, let url = self.sounds[name], let player = try? AVAudioPlayer(contentsOf: url) {
-          player.enableRate = true
-          player.rate = Float(pow(2, cue.pitch / 12))
-          player.volume = Float(cue.intensity)
-          player.play()
-          self.playing.removeAll { !$0.isPlaying }
-          self.playing.append(player)
+        if self.sound, let name = cue.sound, let url = self.sounds[name] {
+          NudgSoundOutput.play(url, intensity: cue.intensity, pitch: cue.pitch, mixing: self.soundMixing[name] ?? SoundMixing(), voices: self.voices)
         }
         self.onCue?(cue)
       }

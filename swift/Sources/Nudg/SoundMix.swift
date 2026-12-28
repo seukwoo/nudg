@@ -1,4 +1,4 @@
-// How cue sounds share the speakers (1.19), the same rules as the web adapter: a sound may
+// How cue sounds share the speakers (1.20), the same rules as the web adapter: a sound may
 // carry its own level and a shortest gap between two of its starts, and a cap on voices
 // cuts the oldest when a new one starts. The adapter plays; this decides.
 

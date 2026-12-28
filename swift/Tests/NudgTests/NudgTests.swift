@@ -333,7 +333,7 @@ final class CompareTests: XCTestCase {
   #endif
 }
 
-/** The rules sounds share the speakers by (1.19), the same as the web adapter's. */
+/** The rules sounds share the speakers by (1.20), the same as the web adapter's. */
 final class SoundMixTests: XCTestCase {
   final class Voice {}
 

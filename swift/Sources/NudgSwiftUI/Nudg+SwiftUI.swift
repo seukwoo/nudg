@@ -23,7 +23,7 @@ final class NudgVoice {
 }
 
 /**
- * Where every model's sounds play (1.19). `volume` is the one output level, 0–1, applied at
+ * Where every model's sounds play (1.20). `volume` is the one output level, 0–1, applied at
  * once to sounds already playing, so 0 silences them too: `NudgSoundOutput.volume = 0.5`.
  */
 @MainActor
@@ -72,10 +72,10 @@ public final class NudgModel: ObservableObject {
   private var inFrame = false
   /** Sound names to files for the file's cues (1.3): ["pop": Bundle.main.url(forResource: "pop", withExtension: "caf")!]. */
   public var sounds: [String: URL] = [:]
-  /** A sound's own level and shortest gap between starts (1.19): ["land": SoundMixing(volume: 0.4, gap: 0.04)]. The level multiplies
+  /** A sound's own level and shortest gap between starts (1.20): ["land": SoundMixing(volume: 0.4, gap: 0.04)]. The level multiplies
    *  each cue's intensity; a cue sooner than the gap after the last start plays nothing. Sounds not listed play at their cue's intensity. */
   public var soundMixing: [String: SoundMixing] = [:]
-  /** At most this many sounds at once, across models (1.19): a new one cuts the oldest, with a short fade. Nil (the default) is no limit. */
+  /** At most this many sounds at once, across models (1.20): a new one cuts the oldest, with a short fade. Nil (the default) is no limit. */
   public var voices: Int?
   /** The app's mute: false plays no sounds. */
   public var sound = true

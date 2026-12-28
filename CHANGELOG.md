@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.20.0
+
+SwiftUI and Compose mix cue sounds the way the web does since 1.19. Files and APIs from 1.19 work as before.
+
+- **SwiftUI.** `model.soundMixing = ["land": SoundMixing(volume: 0.4, gap: 0.04)]` gives a sound its own level and shortest gap, `model.voices = 8` caps the sounds playing at once across models (the oldest is cut with a short fade), and `NudgSoundOutput.volume` is the one output level, applied to sounds already playing.
+- **Compose.** `NudgSounds` plays a file's cues: `val sounds = rememberNudgSounds(voices = 8) { load("land", R.raw.land, volume = 0.4, gap = 0.04) }`, then `rememberNudg(program, onCue = sounds::play)`; `sounds.volume` is the output level and `sounds.sound = false` mutes. It is a SoundPool, so pitch plays at half to double speed and a cut voice stops without a fade.
+- The mixing rules are one small piece of each runtime (`SoundMix`), unit-tested in CI on Swift and Kotlin.
+
 ## 1.19.0
 
 Web cue sounds can be mixed: a level and a gap per sound, a cap on how many play at once, and one output level. Files and APIs from 1.18 work as before.

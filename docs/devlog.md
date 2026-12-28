@@ -650,3 +650,10 @@ After 1.6.0, PlaySnack's motion code was read for what nudg should have done its
 - **Cause.** Settles and exits found during a frame are published on the main queue after it. The test let the run loop spin for a fixed 50 ms and then asserted. On a slow simulator runner the queued blocks hadn't run yet; they ran during the next test, after the model was freed.
 - **Resolution.** The test queues its own block behind them and spins until that block has run (with a 10 s limit), so it waits for the updates themselves, not for a duration.
 - **Lesson.** A test that waits a fixed time for asynchronous work passes on fast machines and fails on busy ones. Wait for a marker queued behind the work.
+
+## 2026-12-28: Browsers don't transition out of an animation
+
+- **Problem.** `to-css` wrote no loops ("loops: not in CSS yet", #198 item 1), so a blink, a pulse or typing dots on a page without JavaScript were hand-written CSS outside nudg.
+- **Cause.** Nothing hard: CSS animations express a loop. The proof needed a model of what the browser does, and the first model was wrong. It assumed what CSS Transitions says, that a transition starts from the before-change style with animations updated to the current time, so leaving a looping state mid-cycle would move on from where the loop was. Chrome, measured in the test, jumps instead: removing the animation starts no transition, and the value is the new state's at once.
+- **Resolution.** A loop becomes an `infinite` animation on its state's rule, with keyframes sampled from the runtime over one cycle (so measured points and own-size percentages work as for states), a keyframe's own ease as its `animation-timing-function`, and `animation: none` (or the fading loops only) under reduced motion. The proof plays two cycles of each loop, and checks the way out from the start of a cycle; leaving mid-cycle is listed as what the page loses. A Chrome test pins both: the loop matches the runtime, and leaving jumps.
+- **Lesson.** Model the browser from a measurement, not from the spec. A proof built on a wrong model would have approved CSS that moves differently, which is worse than refusing it.

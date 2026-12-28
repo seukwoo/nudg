@@ -52,8 +52,43 @@ test("what CSS can't do is reported: a timing that depends on where it came from
   const drawer = toCss(example("drawer"));
   assert.equal(drawer.css, "");
   assert.match(drawer.problems[0], /depends on drawer's measured width/);
+  // A spinner hands its turn on with the loop's speed as it stops; a CSS transition starts still.
   const spinner = toCss(example("spinner"));
-  assert.ok(spinner.lost.some((l) => /loops/.test(l)));
+  assert.ok(spinner.differences.some((d) => d.edge === "spinning → idle" && d.property === "spinner.rotation"));
+  assert.ok(spinner.lost.some((l) => /spinning: left partway through a cycle, spinner\.rotation jumps/.test(l)));
+});
+
+const PULSE = toProgram({
+  nudg: "1.9",
+  targets: ["badge"],
+  values: { "badge.scale": 1, "badge.opacity": 1 },
+  animate: { "badge.scale": { tween: { duration: 0.2, ease: "out" } }, "badge.opacity": { tween: { duration: 0.2, ease: "out" } } },
+  initial: "quiet",
+  states: {
+    quiet: { when: { "host.alert": "alerting" } },
+    alerting: {
+      loop: {
+        "badge.scale": { keyframes: [{ at: 0.3, value: 0.15, ease: "out" }], duration: 1.4, ease: "in-out" },
+        "badge.opacity": { keyframes: [{ at: 0.5, value: -0.6 }], duration: 0.8, delay: 0.1 },
+      },
+      when: { "host.calm": "quiet" },
+    },
+  },
+});
+
+test("loops become CSS animations: keyframes from the runtime, an ease per leg, a delay, and only fades under reduced motion", () => {
+  const r = toCss(PULSE, { states: { alerting: ".alert" }, targets: { badge: ".badge" } });
+  assert.deepEqual(r.problems, []);
+  assert.deepEqual(r.differences, []);
+  assert.deepEqual(r.lost, ["alerting: left partway through a cycle, badge.scale, badge.opacity jump from where the loop is; browsers don't transition out of an animation, so the way out is checked from the start of a cycle."]);
+  assert.match(r.css, /\.badge:is\(\.alert\) \{[^}]*animation: nudg-badge-alerting-scale 1\.4s cubic-bezier\(0\.42, 0, 0\.58, 1\) infinite, nudg-badge-alerting-opacity 0\.8s linear 0\.1s infinite;/);
+  assert.match(r.css, /@keyframes nudg-badge-alerting-scale \{\n  0% \{ scale: 1; \}\n  30% \{ scale: 1\.15; animation-timing-function: cubic-bezier\(0, 0, 0\.58, 1\); \}\n  100% \{ scale: 1; \}/);
+  assert.match(r.css, /@keyframes nudg-badge-alerting-opacity \{\n  0% \{ opacity: 1; \}\n  50% \{ opacity: 0\.4; \}/);
+  // Reduced motion stops the pulse and keeps the blink, as the runtime does.
+  assert.match(r.css, /@media \(prefers-reduced-motion: reduce\) \{[\s\S]*\.badge:is\(\.alert\) \{\n    animation: nudg-badge-alerting-opacity 0\.8s linear 0\.1s infinite;/);
+  const typing = toCss(example("typing-indicator"));
+  assert.deepEqual(typing.differences, []);
+  assert.match(typing.css, /animation: nudg-dot2-typing-translate 1\.2s cubic-bezier\(0\.42, 0, 0\.58, 1\) 0\.15s infinite/);
 });
 
 const chrome = findChrome();
@@ -101,6 +136,51 @@ test("in Chrome, the generated CSS plays as the runtime does: a spring as linear
       const d = Math.hypot(Number(m![1]) - want[0], Number(m![2]) - want[1], Number(m![3]) - want[2]);
       assert.ok(d < 0.01, `track color at ${t}s: CSS ${out[i].color}, nudg ${v["track.color"]}`);
     });
+  } finally {
+    await browser.close();
+    close();
+  }
+});
+
+test("in Chrome, a loop plays as the runtime's, and a state left mid-cycle jumps, as to-css reports", { skip: chrome ? false : "no Chrome found" }, async () => {
+  const { launchBrowser, waitFor } = await import("../src/node/cdp.ts");
+  const { serveIfLocal } = await import("../src/node/observe.ts");
+  const { css } = toCss(PULSE, { states: { alerting: ".alert" }, targets: { badge: ".badge" } });
+  const { url, close } = await serveIfLocal("test/fixtures/host/presence.html");
+  const browser = await launchBrowser(chrome!);
+  try {
+    await browser.send("Page.navigate", { url });
+    await waitFor(() => browser.evaluate("window.__player ? 'ready' : ''"), 15_000);
+    const times = [0.05, 0.2, 0.42, 0.7, 1.1, 1.5];
+    const leave = 0.55;
+    const after = [0.05, 0.1, 0.2];
+    const read = JSON.parse((await browser.evaluate(`(async () => {
+      window.__player.destroy();
+      document.body.innerHTML = '<div class="badge" style="width:20px;height:20px"></div>';
+      const style = document.createElement("style");
+      style.textContent = ${JSON.stringify(css)};
+      document.head.append(style);
+      const badge = document.querySelector(".badge");
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      const at = (t) => { for (const a of document.getAnimations()) { a.pause(); a.currentTime = t * 1000; } const cs = getComputedStyle(badge); return [parseFloat(cs.scale), parseFloat(cs.opacity)]; };
+      badge.classList.add("alert");
+      getComputedStyle(badge).scale;
+      const looping = ${JSON.stringify(times)}.map(at);
+      at(${leave});
+      badge.classList.remove("alert");
+      getComputedStyle(badge).scale;
+      const leaving = ${JSON.stringify(after)}.map(at);
+      return JSON.stringify({ looping, leaving });
+    })()`)) as string) as { looping: number[][]; leaving: number[][] };
+    const rt = createRuntime(PULSE);
+    rt.send("host.alert", 0);
+    times.forEach((t, i) => {
+      const v = rt.sample(t);
+      assert.ok(Math.abs(read.looping[i][0] - (v["badge.scale"] as number)) < 0.01, `scale at ${t}s: CSS ${read.looping[i][0]}, nudg ${v["badge.scale"]}`);
+      assert.ok(Math.abs(read.looping[i][1] - (v["badge.opacity"] as number)) < 0.01, `opacity at ${t}s: CSS ${read.looping[i][1]}, nudg ${v["badge.opacity"]}`);
+    });
+    // Leaving mid-cycle: no transition from where the animation was; the value is the rest's at once.
+    after.forEach((t, i) => assert.equal(read.leaving[i][0], 1, `scale ${t}s after leaving: CSS ${read.leaving[i][0]}`));
   } finally {
     await browser.close();
     close();

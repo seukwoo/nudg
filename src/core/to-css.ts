@@ -4,14 +4,16 @@
 // linear() sampled from its closed form); a state the element mounts into starts from
 // @starting-style. Colors are written in oklab(), so CSS blends them as nudg does. Then the
 // CSS is played against nudg's runtime, edge by edge, and what differs or can't be written is
-// reported, not hidden. Drags, inputs, timers, kicks and loops are tiers 2 and 3.
+// reported, not hidden. A loop is a CSS animation whose keyframes are one cycle of what the
+// state shows. Drags, inputs, timers and kicks are tiers 2 and 3.
 
 import { createRuntime, type Value } from "./runtime.ts";
 import { programToJson } from "./program-json.ts";
 import { hexToOklab } from "./color.ts";
 import { easeAt } from "./ease.ts";
 import { springAt } from "./spring.ts";
-import type { Channels, Machine, Motion, Program, State, Transition } from "./types.ts";
+import { VERSIONS } from "./vocabulary.ts";
+import type { Channels, Ease, Loop, Machine, Motion, Program, State, Transition } from "./types.ts";
 
 export interface ToCssOptions {
   /** A CSS selector per target; default `[data-nudg="<target>"]`. */
@@ -84,6 +86,50 @@ interface Timing {
   at(s: number): number;
 }
 
+/** One CSS animation: a state's loops on one element's CSS property, one cycle as keyframes. */
+interface LoopGroup {
+  target: string;
+  /** The CSS property, e.g. rotate. */
+  prop: string;
+  /** Every file property written to it (x and y share translate), looped or not. */
+  keys: string[];
+  loop: Loop;
+  /** The keyframes: at 0, each frame, and 1, with the values shown there and the ease of the leg that starts there. */
+  points: { at: number; ease?: Ease; values: Map<string, CssValue> }[];
+  /** Still plays under reduced motion (an opacity loop, from format 1.1). */
+  plays: boolean;
+  name: string;
+}
+
+const VERSIONS_FADE = (version: string) => VERSIONS.indexOf(version) >= VERSIONS.indexOf("1.1");
+
+function easeCss(e: Ease): string {
+  return e === "linear" ? "linear" : `cubic-bezier(${e.map(fmt).join(", ")})`;
+}
+
+function animationList(groups: LoopGroup[]): string {
+  return groups.map((g) => `${g.name} ${fmt(g.loop.duration)}s ${easeCss(g.loop.ease)}${g.loop.delay ? ` ${fmt(g.loop.delay)}s` : ""} infinite`).join(", ");
+}
+
+/** What a loop's keyframes show `s` seconds after its state was entered, at this size; undefined before its delay. */
+function loopAt(g: LoopGroup, key: string, s: number, size: { width: number; height: number }): Value | undefined {
+  const local = s - g.loop.delay;
+  if (local < 0) return undefined;
+  const u = (local - g.loop.duration * Math.floor(local / g.loop.duration)) / g.loop.duration;
+  const resolve = (v: CssValue) => v.n + v.w * size.width + v.h * size.height;
+  for (let i = 1; i < g.points.length; i++) {
+    const a = g.points[i - 1];
+    const b = g.points[i];
+    if (u > b.at) continue;
+    const p = easeAt(a.ease ?? g.loop.ease, (u - a.at) / (b.at - a.at));
+    const va = a.values.get(key)!;
+    const vb = b.values.get(key)!;
+    if (va.color) return va.color.map((c, n) => c + (vb.color![n] - c) * p) as unknown as Value;
+    return resolve(va) + (resolve(vb) - resolve(va)) * p;
+  }
+  return resolve(g.points[g.points.length - 1].values.get(key)!);
+}
+
 interface Region {
   /** "" for a top-level machine, else the region name. */
   name: string;
@@ -117,9 +163,8 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
       if (s.glide.size) unsupported.add(`${where} glides: a script.`);
       if (s.input.size) unsupported.add(`${where} sets a value from an input: a script.`);
       if (s.enter.size) unsupported.add(`${where} has an entry effect (a kick or keyframes): not in CSS yet.`);
-      if (s.loop.size) unsupported.add(`${where} loops: not in CSS yet.`);
       if (s.timers.length) unsupported.add(`${where} has a timer: a page without a script can't change state on its own.`);
-      if (s.cues?.length || [...s.when.values()].some((t) => t.cues?.length)) unsupported.add(`${where}: sounds and haptics need a script.`);
+      if (s.cues?.length || [...s.when.values()].some((t) => t.cues?.length) || [...s.loop.values()].some((l) => l.frames.some((f) => f.cues?.length))) unsupported.add(`${where}: sounds and haptics need a script.`);
       if (s.emit?.length || [...s.when.values()].some((t) => t.emit?.length)) unsupported.add(`${where}: particles need a script.`);
       for (const t of s.when.values()) if (t.nearest) unsupported.add(`${where} settles on the nearest state: tier 2 (scroll-snap) or a script.`);
       for (const t of s.when.values()) if (t.step || t.commit) unsupported.add(`${where} steps or commits a value: a script.`);
@@ -149,10 +194,10 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
     }
     return out;
   };
-  const settledAt = (paths: string[], lay: [string, number][]) => {
+  const settledAt = (paths: string[], lay: [string, number][], time = 0) => {
     const rt = createRuntime(program, { state: paths });
     for (const [n, v] of lay) rt.input(n, v, 0);
-    return rt.sample(0);
+    return rt.sample(time);
   };
 
   // Rest states: the initial ones, or where the mount event leads.
@@ -176,8 +221,8 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
     if (name === "rotation") return "rotation";
     return program.properties.get(key)!.kind === "length" ? "length" : "number";
   };
-  const cssValues = (paths: string[]): Map<string, CssValue> | string => {
-    const a = settledAt(paths, layout(SIZE_A));
+  const cssValues = (paths: string[], time = 0): Map<string, CssValue> | string => {
+    const a = settledAt(paths, layout(SIZE_A), time);
     const out = new Map<string, CssValue>();
     for (const [key, value] of Object.entries(a)) {
       if (typeof value === "string") {
@@ -188,7 +233,7 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
       const [target, prop] = key.split(".");
       for (const dim of ["width", "height"] as const) {
         for (const t of program.targets) {
-          const b = settledAt(paths, layout(SIZE_A, { target: t, of: dim }))[key] as number;
+          const b = settledAt(paths, layout(SIZE_A, { target: t, of: dim }), time)[key] as number;
           const d = b - value;
           if (Math.abs(d) < 1e-9) continue;
           const own = t === target && ((prop === "x" && dim === "width") || (prop === "y" && dim === "height"));
@@ -235,6 +280,70 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
     }
   }
 
+  // Loops: an animation per state, element and CSS property, its keyframes the values the
+  // state shows over one cycle (the settled value plus the loop's offset), sampled from the
+  // runtime, so measured points and own-size percentages come out as they do for states.
+  const loopGroups = new Map<string, LoopGroup[]>();
+  const loopAmplitude = new Map<string, number>();
+  const loopRegion = new Map<string, Region>();
+  const mappedFrom = new Set([...program.properties.values()].flatMap((p) => (p.map ? [p.map.source] : [])));
+  for (const r of regions) {
+    for (const st of r.machine.states.values()) {
+      if (!st.loop.size) continue;
+      const path = pathOf(r, st.name);
+      const byProp = new Map<string, string[]>();
+      for (const key of st.loop.keys()) {
+        if (mappedFrom.has(key)) {
+          lost.push(`${path} loops ${key}, which another property is mapped from: a script.`);
+          continue;
+        }
+        const target = key.split(".")[0];
+        const elsewhere = loopRegion.get(target);
+        if ((elsewhere && elsewhere !== r) || (owner.has(key) && owner.get(key) !== r)) {
+          lost.push(`${path} loops ${key} while another region moves ${target}: CSS keeps one animation list per element, so a script.`);
+          continue;
+        }
+        const id = `${target} ${cssProperty(key)}`;
+        byProp.set(id, [...(byProp.get(id) ?? []), key]);
+      }
+      const groups: LoopGroup[] = [];
+      for (const [id, keys] of byProp) {
+        const [target, prop] = id.split(" ");
+        const loop = st.loop.get(keys[0])!;
+        const shape = (l: Loop) => JSON.stringify([l.duration, l.delay, l.ease, l.frames.map((f) => [f.at, f.ease ?? null])]);
+        if (keys.some((k) => shape(st.loop.get(k)!) !== shape(loop))) {
+          lost.push(`${path} loops ${keys.join(" and ")} with different timings, and CSS writes them as one property (${prop}): a script.`);
+          continue;
+        }
+        const ats = [0, ...loop.frames.map((f) => f.at), 1];
+        const points: LoopGroup["points"] = [];
+        for (const [i, at] of ats.entries()) {
+          // The end of a cycle is sampled a hair before it, where the offset is \`to\`, not 0 again.
+          const v = cssValues(pathsWith(r, st.name), loop.delay + loop.duration * (i === ats.length - 1 ? 1 - 1e-9 : at));
+          if (typeof v === "string") {
+            problems.push(v);
+            return empty();
+          }
+          points.push({ at, ease: i === 0 ? undefined : i < ats.length - 1 ? loop.frames[i - 1].ease : undefined, values: v });
+        }
+        const all = [...program.properties.keys()].filter((k) => k.split(".")[0] === target && cssProperty(k) === prop);
+        for (const k of keys) {
+          const base = points[0].values.get(k)!;
+          loopAmplitude.set(k, Math.max(...points.map((p) => distance(p.values.get(k)!, base)), loopAmplitude.get(k) ?? 0));
+          if (!owner.has(k)) owner.set(k, r);
+        }
+        loopRegion.set(target, r);
+        const plays = VERSIONS_FADE(program.version) && keys.every((k) => k.endsWith(".opacity"));
+        groups.push({ target, prop, keys: all, loop, points, plays, name: `nudg-${target}-${path.replace(/[^\w-]/g, "-")}-${prop.replace(/[^\w-]/g, "")}` });
+      }
+      if (groups.length) loopGroups.set(path, groups);
+      const leaves = [...st.when.values(), ...r.machine.when.values()].some((t) => t.to && t.to !== st.name);
+      // Browsers stop an animation without a transition from where it was (Chrome, checked in the tests).
+      if (groups.length && leaves) lost.push(`${path}: left partway through a cycle, ${groups.flatMap((g) => g.keys.filter((k) => st.loop.has(k))).join(", ")} jump${groups.length > 1 ? "" : "s"} from where the loop is; browsers don't transition out of an animation, so the way out is checked from the start of a cycle.`);
+    }
+  }
+  const groupsOf = (path: string, target: string) => (loopGroups.get(path) ?? []).filter((g) => g.target === target);
+
   // Selectors.
   const selectorOf = (target: string) => one(options.targets?.[target] ?? `[data-nudg="${target}"]`);
   const conditions = new Map<string, { selector: string; on: "self" | string }>();
@@ -280,7 +389,7 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
   const timings = new Map<string, Map<string, Timing>>();
   const timingKey = new Map<string, string>();
   const travel = (key: string) => {
-    let max = 0;
+    let max = loopAmplitude.get(key) ?? 0;
     const r = owner.get(key);
     if (!r) return 0;
     const all = [...r.machine.states.keys()].map((n) => values.get(pathOf(r, n))!.get(key)!);
@@ -320,6 +429,7 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
   const restValues = new Map<string, CssValue>();
   for (const r of regions) for (const [k, v] of values.get(restOf(r))!) if (!owner.has(k) || owner.get(k) === r) restValues.set(k, v);
   const reducedRules: string[] = [];
+  const animationRules: { selector: string; groups: LoopGroup[] }[] = [];
   for (const [target, keys] of byTarget) {
     const sel = selectorOf(target);
     const restTimings = new Map<string, Timing>();
@@ -337,14 +447,18 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
     });
     const regionsHere = new Set(keys.map((k) => owner.get(k)).filter(Boolean));
     if (!uniform && regionsHere.size > 1) lost.push(`${target}'s properties change in ${regionsHere.size} regions with timings that depend on the state; CSS keeps one transition list per rule, so when two of them change at once one may take the other's timing.`);
-    out.push(rule(scope(sel), [...decls, ...(trans ? [`transition: ${trans}`] : [])]));
+    const restAnimations = regions.flatMap((r) => groupsOf(restOf(r), target));
+    const loopsHere = [...loopGroups.values()].flat().some((g) => g.target === target);
+    out.push(rule(scope(sel), [...decls, ...(trans ? [`transition: ${trans}`] : []), ...(restAnimations.length ? [`animation: ${animationList(restAnimations)}`] : [])]));
+    if (restAnimations.length) animationRules.push({ selector: scope(sel), groups: restAnimations });
     if (options.mount && keys.some((k) => !sameValue(initialValues.get(k)!, restValues.get(k)!))) {
       out.push(`@starting-style {\n  ${rule(scope(sel), declarations(target, keys, initialValues)).replace(/\n/g, "\n  ")}\n}`);
     }
     if (trans) reducedRules.push(sel);
     for (const r of regions) {
       const owned = keys.filter((k) => owner.get(k) === r);
-      if (!owned.length) continue;
+      const animates = loopsHere && loopRegion.get(target) === r;
+      if (!owned.length && !animates) continue;
       for (const name of r.machine.states.keys()) {
         const path = pathOf(r, name);
         if (path === restOf(r)) continue;
@@ -352,7 +466,13 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
         const into = new Map(restTimings);
         for (const [k, t] of timings.get(path) ?? []) into.set(k, t);
         const t = uniform ? "" : transitionList(keys, into);
-        out.push(rule(scope(ruleSelector(target, path)), [...declarations(target, owned, v), ...(t ? [`transition: ${t}`] : [])]));
+        const mine = groupsOf(path, target);
+        const animation = animates && (mine.length || restAnimations.length) ? [`animation: ${mine.length ? animationList(mine) : "none"}`] : [];
+        const decls = [...declarations(target, owned, v), ...(t ? [`transition: ${t}`] : []), ...animation];
+        if (!decls.length) continue;
+        const selector = scope(ruleSelector(target, path));
+        out.push(rule(selector, decls));
+        if (mine.length) animationRules.push({ selector, groups: mine });
       }
     }
   }
@@ -404,7 +524,19 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
     out.push(`@supports (animation-timeline: scroll()) {\n  ${scrollRules.map((r) => r.replace(/\n/g, "\n  ")).join("\n\n  ")}\n}`);
     notes.push("Values that follow the scroll use scroll-driven animations (Chrome 115, Safari 26). Where those aren't supported, they stay as at the top.");
   }
-  if (reducedRules.length) out.push(`@media (prefers-reduced-motion: reduce) {\n  ${rule(scope(reducedRules.join(", ")), ["transition-duration: 0.15s !important", "transition-timing-function: linear !important", "transition-delay: 0s !important"]).replace(/\n/g, "\n  ")}\n}`);
+  for (const g of [...loopGroups.values()].flat()) {
+    const frames = g.points.map((p) => `  ${fmt(p.at * 100)}% { ${[...declarations(g.target, g.keys, p.values), ...(p.ease ? [`animation-timing-function: ${easeCss(p.ease)}`] : [])].join("; ")}; }`);
+    out.push(`@keyframes ${g.name} {\n${frames.join("\n")}\n}`);
+  }
+  // Under reduced motion no loop plays, except one that only fades (format 1.1).
+  const stilled = animationRules.filter((a) => a.groups.some((g) => !g.plays));
+  const reduced: string[] = [];
+  if (reducedRules.length) reduced.push(rule(scope(reducedRules.join(", ")), ["transition-duration: 0.15s !important", "transition-timing-function: linear !important", "transition-delay: 0s !important"]));
+  for (const a of stilled) {
+    const playing = a.groups.filter((g) => g.plays);
+    reduced.push(rule(a.selector, [`animation: ${playing.length ? animationList(playing) : "none"}`]));
+  }
+  if (reduced.length) out.push(`@media (prefers-reduced-motion: reduce) {\n  ${reduced.map((r) => r.replace(/\n/g, "\n  ")).join("\n\n  ")}\n}`);
   if (options.mount) notes.push(`The way in plays as the element mounts (@starting-style: Chrome 117, Safari 17.5, Firefox 129). Before those, it appears in place.`);
 
   // The proof: every edge (and the mount), nudg's runtime against the CSS's own timing.
@@ -412,12 +544,40 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
   for (const r of regions) for (const [k, t] of timings.get(restOf(r)) ?? []) restTimingsAll.set(k, t);
   const proofEdges: { label: string; labelFrom: string; fromPaths: string[]; event: string; into: string; region?: Region }[] = edges.map((e) => ({ label: `${e.from} → ${e.to}`, labelFrom: e.from, fromPaths: pathsWith(e.region, stateName(e.from)), event: e.event, into: e.to, region: e.region }));
   if (options.mount) proofEdges.push({ label: `mount (${options.mount})`, labelFrom: "", fromPaths: initialPaths, event: options.mount, into: "" });
+  /** The loop animation the CSS plays on `key` while these states are active. */
+  const groupFor = (paths: string[], key: string) => {
+    const target = key.split(".")[0];
+    return paths.flatMap((p) => groupsOf(p, target)).find((g) => g.keys.includes(key));
+  };
+  // While a state loops: its keyframes against the runtime, over two cycles.
+  for (const [path, groups] of loopGroups) {
+    const r = regions.find((x) => x.name === regionOf(path))!;
+    const paths = pathsWith(r, r.name ? stateName(path) : path);
+    for (const size of [SIZE_A, SIZE_B]) {
+      const rt = createRuntime(program, { state: paths });
+      for (const [n, v] of layout(size)) rt.input(n, v, 0);
+      const horizon = Math.max(...groups.map((g) => g.loop.delay + 2 * g.loop.duration));
+      for (let i = 1; i <= SAMPLES * 2; i++) {
+        const s = (horizon * i) / (SAMPLES * 2);
+        const nudg = rt.sample(s);
+        for (const g of groups) {
+          for (const key of g.keys) {
+            const css = loopAt(g, key, s, size) ?? loopAt(g, key, g.loop.delay, size)!;
+            const d = valueDiff(nudg[key], css);
+            if (d > LIMIT[kindOf(key)] && !differences.some((x) => x.edge === `while ${path}` && x.property === key)) differences.push({ edge: `while ${path}`, property: key, max: d, at: s });
+          }
+        }
+      }
+    }
+  }
   for (const e of proofEdges) {
     for (const size of [SIZE_A, SIZE_B]) {
       const rt = createRuntime(program, { state: e.fromPaths });
       for (const [n, v] of layout(size)) rt.input(n, v, 0);
       const before = rt.state();
-      rt.send(e.event, 0);
+      // A state that loops is left at the start of a cycle (see the line in lost).
+      const t0 = 0;
+      rt.send(e.event, t0);
       const after = rt.state();
       // The CSS side reads only what the CSS says: each region's state before and after (one
       // event may change several, and the page toggles each), the values written in their
@@ -441,7 +601,7 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
         const t = timingOf(key);
         if (t) horizon = Math.max(horizon, t.delay + t.duration);
       }
-      horizon = Math.max(horizon, 0.05);
+      horizon = Math.max(horizon, 0.05, ...after.flatMap((p) => loopGroups.get(p) ?? []).map((g) => g.loop.delay + g.loop.duration));
       // What the page loses anyway (listed above) isn't compared: an entry effect, a loop, a drag.
       const states = [e.fromPaths, createRuntime(program, { state: e.fromPaths }).state()];
       const skip = new Set<string>();
@@ -454,19 +614,22 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
         const r = regions.find((x) => x.name === regionOf(path));
         const st = r?.machine.states.get(r.name ? stateName(path) : path);
         if (!st) continue;
-        for (const m of [st.enter, st.loop, st.follow, st.glide, st.input]) for (const k of m.keys()) skip.add(k);
+        for (const m of [st.enter, st.follow, st.glide, st.input]) for (const k of m.keys()) skip.add(k);
       }
       for (const [k, prop] of program.properties) if (prop.map && skip.has(prop.map.source)) skip.add(k);
       const worst = new Map<string, CssDifference>();
       for (let i = 1; i <= SAMPLES; i++) {
         const s = (horizon * i) / SAMPLES;
-        const nudg = rt.sample(s);
+        const nudg = rt.sample(t0 + s);
         for (const key of program.properties.keys()) {
           if (key.includes(".custom.") || skip.has(key)) continue;
           const a = cssValue(key, "start");
           const b = cssValue(key, "end");
           const t = timingOf(key);
-          const css = cssAt(a, b, t, s);
+          const into = groupFor(after, key);
+          // A loop that was already running (another region changed) carries on from where it was.
+          const looping = into ? loopAt(into, key, into === groupFor(before, key) ? t0 + s : s, size) : undefined;
+          const css = looping ?? cssAt(a, b, t, s);
           const d = valueDiff(nudg[key], css);
           const kind = kindOf(key);
           if (d > LIMIT[kind] && d > (worst.get(key)?.max ?? 0)) worst.set(key, { edge: e.label, property: key, max: d, at: s });
@@ -484,7 +647,7 @@ export function toCss(program: Program, options: ToCssOptions = {}): CssResult {
       `  <script type="module" src="${(options.file ?? "motion.nudg.json").replace(/\.nudg\.json$/, "")}.nudg.js"></script>`,
     );
   }
-  return { css: out.join("\n\n") + "\n", ...(script ? { script } : {}), edges: proofEdges.length + scrollMaps.size, differences, lost: [...new Set(lost)], notes, problems };
+  return { css: out.join("\n\n") + "\n", ...(script ? { script } : {}), edges: proofEdges.length + scrollMaps.size + loopGroups.size, differences, lost: [...new Set(lost)], notes, problems };
 }
 
 /** The CSS value `s` seconds after a change from `a` to `b` (numbers, or OKLab channels) with timing `t` (none: it jumps). */
@@ -746,7 +909,7 @@ function stateName(path: string): string {
 export function formatToCss(r: CssResult): string {
   const lines: string[] = [];
   if (r.problems.length) return ["Not written:", ...r.problems.map((p) => `  ${p}`)].join("\n");
-  lines.push(r.differences.length ? `CSS moves differently from the file on ${r.differences.length} of the checked properties:` : `Written: ${r.edges} change${r.edges === 1 ? "" : "s"} of state or scroll checked against nudg's runtime at ${SAMPLES} points and two sizes; all within 0.5 px, 0.5°, 0.01.`);
+  lines.push(r.differences.length ? `CSS moves differently from the file on ${r.differences.length} of the checked properties:` : `Written: ${r.edges} change${r.edges === 1 ? "" : "s"} of state, scroll or loop checked against nudg's runtime at ${SAMPLES} points and two sizes; all within 0.5 px, 0.5°, 0.01.`);
   for (const d of r.differences) lines.push(`  ${d.edge}: ${d.property} differs by ${fmt(d.max)} at ${fmt(d.at)} s`);
   if (r.lost.length) lines.push("", "Without a script, the page won't have:", ...r.lost.map((l) => `  ${l}`));
   if (r.notes.length) lines.push("", ...r.notes);

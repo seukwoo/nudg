@@ -1,4 +1,4 @@
-// Cue sounds on Android (1.19): a SoundPool that plays a file's cues with the same mixing as
+// Cue sounds on Android (1.20): a SoundPool that plays a file's cues with the same mixing as
 // the web and SwiftUI adapters. Each sound has its own level and shortest gap, at most
 // `voices` play at once (the oldest is stopped), and `volume` is one output level applied to
 // sounds already playing.

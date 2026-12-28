@@ -6,7 +6,7 @@ import kotlin.test.assertNull
 import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
-/** The rules sounds share the speakers by (1.19), the same as the web and Swift adapters'. */
+/** The rules sounds share the speakers by (1.20), the same as the web and Swift adapters'. */
 class SoundMixTest {
     private class Voice
 

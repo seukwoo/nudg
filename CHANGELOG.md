@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.19.0
+
+Web cue sounds can be mixed: a level and a gap per sound, a cap on how many play at once, and one output level. Files and APIs from 1.18 work as before.
+
+- **A sound's own level and gap.** `sounds: { land: { url: "/sfx/land.mp3", volume: 0.4, gap: 0.04 } }`. The level multiplies each cue's intensity; a cue sooner than `gap` seconds after the last start plays nothing, so a ball hopping on a hard surface doesn't stack copies. A plain URL works as before.
+- **`voices`.** At most this many sounds at once, across players; a new one cuts the oldest with a short fade.
+- **`setSoundVolume(v)`.** The one output every sound goes through, applied at once to sounds already playing, so `0` silences them too. Exported from `@nudg/core/dom`, `/pixi` and `/react`.
+- **Sound-only files.** A file with `"targets": []` and a cue per event, its intensity read from an app input, plays an app's impact sounds; documented in the guide.
+- These options are the web adapters' for now; SwiftUI and Compose follow (#206).
+
 ## 1.18.0
 
 A state that reads an app input starts at its value, and web cue sounds keep their loudness on iPhone. Files and APIs from 1.17 work as before.

@@ -21,6 +21,15 @@ fun Modifier.nudgKeys(state: NudgState, name: String): Modifier
 fun Modifier.nudgLayout(state: NudgState, name: String): Modifier
 // compose/src/main/kotlin/dev/nudg/compose/NudgCompare.kt
 fun NudgCompare(comparison: Comparison, modifier: Modifier
+// compose/src/main/kotlin/dev/nudg/compose/NudgSounds.kt
+class NudgSounds(context: Context, voices: Int
+    var sound
+    var volume: Double
+    fun load(name: String, resId: Int, volume: Double
+    fun load(name: String, path: String, volume: Double
+    fun play(cue: FiredCue)
+    fun release()
+fun rememberNudgSounds(voices: Int
 // nudg/src/main/kotlin/dev/nudg/Comparison.kt
 class Comparison(
 val labels: Pair<String, String>,
@@ -174,3 +183,11 @@ class Runtime(val program: Program, state: List<String>
     fun time(): Double
     fun looping(): Boolean
     fun pieces(name: String?
+// nudg/src/main/kotlin/dev/nudg/SoundMix.kt
+data class SoundMixing(val volume: Double
+class SoundMix<V>(
+var voices: Int?
+    fun admit(key: String, intensity: Double, mixing: SoundMixing
+    fun started(voice: V): List<V>
+    fun ended(done: (V) -> Boolean)
+    val active: List<V> get()

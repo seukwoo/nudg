@@ -219,13 +219,29 @@ public func resting(_ t: Double) throws -> Bool
 public func time() -> Double
 public func looping() -> Bool
 public func pieces(_ name: String?
+// Nudg/SoundMix.swift
+public struct SoundMixing: Equatable
+public var volume: Double
+public var gap: Double
+public init(volume: Double
+public final class SoundMix<Voice: AnyObject>
+public var voices: Int?
+public init(voices: Int?
+public func admit(_ key: String, intensity: Double, mixing: SoundMixing
+public func started(_ voice: Voice) -> [Voice]
+public func ended(where done: (Voice) -> Bool)
+public var active: [Voice]
 // NudgSwiftUI/Nudg+SwiftUI.swift
+public enum NudgSoundOutput
+public static var volume: Double
 public final class NudgModel: ObservableObject
 public let runtime: Runtime
 @Published public private(set) var state: [String]
 @Published public private(set) var present
 @Published public private(set) var leaving
 public var sounds: [String: URL]
+public var soundMixing: [String: SoundMixing]
+public var voices: Int?
 public var sound
 public var haptics
 public var onCue: ((FiredCue) -> Void)?

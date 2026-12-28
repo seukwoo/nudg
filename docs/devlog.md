@@ -643,3 +643,10 @@ After 1.6.0, PlaySnack's motion code was read for what nudg should have done its
 - **Resolution.** Sounds are decoded once into Web Audio buffers when the player starts and play through a gain at the cue's intensity, with pitch as the source's rate. The shared context is resumed on the first gesture (and again after an interruption). Where the browser has an audio session on `"auto"`, it becomes `"ambient"`, so effects follow the silent switch. An audio element stays as the fallback. Checked in Chrome; the silent switch still needs an iPhone (#201).
 - **Lesson.** A property that silently does nothing on one platform looks like working code everywhere else. When a cue's number matters (loudness carries the game's feel), test the path on the platform that ignores it.
 
+
+## 2026-12-28: A Swift test waited a fixed time for queued updates
+
+- **Problem.** The 1.20.0 release-prep PR changed only comments and versions, yet the iOS simulator job failed twice on `testOneSettlePerRestAndExitOnceSettled`: no settle was reported, and the run then crashed on an `unowned` model that was already gone. The same code had just passed on main.
+- **Cause.** Settles and exits found during a frame are published on the main queue after it. The test let the run loop spin for a fixed 50 ms and then asserted. On a slow simulator runner the queued blocks hadn't run yet; they ran during the next test, after the model was freed.
+- **Resolution.** The test queues its own block behind them and spins until that block has run (with a 10 s limit), so it waits for the updates themselves, not for a duration.
+- **Lesson.** A test that waits a fixed time for asynchronous work passes on fast machines and fails on busy ones. Wait for a marker queued behind the work.

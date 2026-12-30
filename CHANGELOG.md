@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.0
+
+`nudg to-css` writes loops. Files and APIs from 1.20 work as before.
+
+- **Loops as CSS animations.** A state's `loop` becomes an `infinite` animation on its rule, with keyframes sampled from nudg's runtime over one cycle, a keyframe's own ease as its timing function, and the loop's delay. A blink, a pulse or typing dots run on a page without JavaScript.
+- **Reduced motion** stops them, except a loop that only fades (format 1.1 and later), as the runtime does.
+- **Checked.** The proof plays two cycles of each loop against the runtime. Browsers stop an animation without a transition from where it was (measured in Chrome), so a state left partway through a cycle jumps; the report lists it. A spinner that hands its speed on as it stops is still refused.
+
 ## 1.20.0
 
 SwiftUI and Compose mix cue sounds the way the web does since 1.19. Files and APIs from 1.19 work as before.
